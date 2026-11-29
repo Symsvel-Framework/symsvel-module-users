@@ -165,8 +165,8 @@
     {#if profile}
     <nav class="profile-tabs" aria-label={t.title}>
       <a href={profilePath} aria-current={tab === 'details' ? 'page' : undefined}>{t.detailsTab}</a>
-      <a href={profilePath + '?tab=security'} aria-current={tab === 'security' ? 'page' : undefined}>{t.securityTab}</a>
-      {#if ConsentOutlet}<a href={profilePath + '?tab=consents'} aria-current={tab === 'consents' ? 'page' : undefined}>{t.consentsTab}</a>{/if}
+      <a href={resolve('/profile?tab=security' as Path)} aria-current={tab === 'security' ? 'page' : undefined}>{t.securityTab}</a>
+      {#if ConsentOutlet}<a href={resolve('/profile?tab=consents' as Path)} aria-current={tab === 'consents' ? 'page' : undefined}>{t.consentsTab}</a>{/if}
     </nav>
     <div class="profile-grid">
       {#if tab === 'details'}
