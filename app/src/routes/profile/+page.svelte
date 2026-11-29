@@ -38,7 +38,7 @@
   const locale = $derived($uiLanguage ?? (typeof navigator === 'undefined' ? 'fr' : navigator.language));
   const t = $derived(appProfileCopy(locale));
   // GDPR owns the preferences and its single runtime. No hard dependency on the optional outlet.
-  const ConsentOutlet = import.meta.glob<Component | undefined>('../../../gdpr/ConsentOutlet.svelte', { eager: true, import: 'default' })['../../../gdpr/ConsentOutlet.svelte'];
+  const ConsentOutlet = import.meta.glob<Component<{ profile?: boolean; scope?: 'app' | 'front'; language?: string }> | undefined>('../../../gdpr/ConsentOutlet.svelte', { eager: true, import: 'default' })['../../../gdpr/ConsentOutlet.svelte'];
   const tab = $derived(page.url.searchParams.get('tab') === 'security' ? 'security' : page.url.searchParams.get('tab') === 'consents' && ConsentOutlet ? 'consents' : 'details');
   const profilePath = resolve('/profile' as Path);
 
@@ -229,13 +229,12 @@
       </section>
       {:else if ConsentOutlet}
       <section class="profile-card" data-profile-consents>
-        <ConsentOutlet />
-        <p><a href={resolve('/privacy' as Path)}>{t.privacyPolicy}</a></p>
+        <ConsentOutlet profile scope="app" language={locale} />
+        <p class="profile-privacy-link"><a href={resolve('/privacy' as Path)}>{t.privacyPolicy}</a></p>
       </section>
       {/if}
     </div>
     {/if}
-    <p><a href={resolve('/dashboard')}>{t.back}</a></p>
 </section>
 
 <style>
@@ -254,6 +253,7 @@
   dt { font-weight: 650; color: #667085; }
   dd { margin: 0; overflow-wrap: anywhere; }
   .form select { width: 100%; padding: 12px; border: 1px solid #ccd4df; border-radius: 9px; font: inherit; }
+  .profile-privacy-link { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e7ee; font-size: .875rem; }
   .profile-divider { border-top: 1px solid #d7dce5; margin: 20px 0; }
   .form input { width: 100%; box-sizing: border-box; }
   .success { padding: 11px 13px; background: #edf9f2; color: #166243; border-radius: 9px; }
