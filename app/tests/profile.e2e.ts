@@ -29,11 +29,20 @@ for (const multiple of [false, true]) {
     await expect(password).toHaveCount(0);
     await expect(page.locator('[data-profile-language]')).toHaveCount(multiple ? 1 : 0);
     await expect(page.getByRole('link', { name: 'Consents' })).toHaveCount(0);
-    await page.goto('/profile?tab=consents');
+    // Exercise a real client-side deep link without losing the in-memory App session.
+    await page.locator('.profile-tabs').evaluate(nav => {
+      const link = document.createElement('a');
+      link.href = '/profile?tab=consents';
+      link.textContent = 'QA consent deep link';
+      nav.appendChild(link);
+    });
+    await page.getByRole('link', { name: 'QA consent deep link' }).click();
+    await expect(page).toHaveURL(/\/profile\?tab=consents$/);
+    await expect(page.locator('[data-app-shell]')).toHaveAttribute('data-shell-test', 'persistent');
     await expect(details).toBeVisible();
     await expect(page.locator('[data-profile-consents]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Consents' })).toHaveCount(0);
-    await page.locator('[data-app-shell]').evaluate(el => el.setAttribute('data-shell-test', 'persistent'));
+    await page.getByRole('link', { name: 'QA consent deep link' }).evaluate(el => el.remove());
     await page.getByRole('link', { name: 'Security' }).click();
     await expect(page).toHaveURL(/\/profile\?tab=security$/);
     await expect(password).toBeVisible();
