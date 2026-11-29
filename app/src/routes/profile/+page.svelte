@@ -38,7 +38,7 @@
   const locale = $derived($uiLanguage ?? (typeof navigator === 'undefined' ? 'fr' : navigator.language));
   const t = $derived(appProfileCopy(locale));
   // GDPR owns the preferences and its single runtime. No hard dependency on the optional outlet.
-  const ConsentOutlet = import.meta.glob<Component>('../../../gdpr/ConsentOutlet.svelte', { eager: true, import: 'default' })['../../../gdpr/ConsentOutlet.svelte'];
+  const ConsentOutlet = import.meta.glob<Component | undefined>('../../../gdpr/ConsentOutlet.svelte', { eager: true, import: 'default' })['../../../gdpr/ConsentOutlet.svelte'];
   const tab = $derived(page.url.searchParams.get('tab') === 'security' ? 'security' : page.url.searchParams.get('tab') === 'consents' && ConsentOutlet ? 'consents' : 'details');
   const profilePath = resolve('/profile' as Path);
 
@@ -165,8 +165,8 @@
     {#if profile}
     <nav class="profile-tabs" aria-label={t.title}>
       <a href={profilePath} aria-current={tab === 'details' ? 'page' : undefined}>{t.detailsTab}</a>
-      <a href={profilePath + '?tab=security'} aria-current={tab === 'security' ? 'page' : undefined}>{t.securityTab}</a>
-      {#if ConsentOutlet}<a href={profilePath + '?tab=consents'} aria-current={tab === 'consents' ? 'page' : undefined}>{t.consentsTab}</a>{/if}
+      <a href={resolve('/profile?tab=security' as Path)} aria-current={tab === 'security' ? 'page' : undefined}>{t.securityTab}</a>
+      {#if ConsentOutlet}<a href={resolve('/profile?tab=consents' as Path)} aria-current={tab === 'consents' ? 'page' : undefined}>{t.consentsTab}</a>{/if}
     </nav>
     <div class="profile-grid">
       {#if tab === 'details'}
