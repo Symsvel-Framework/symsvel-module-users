@@ -29,6 +29,11 @@ for (const multiple of [false, true]) {
     await expect(password).toHaveCount(0);
     await expect(page.locator('[data-profile-language]')).toHaveCount(multiple ? 1 : 0);
     await expect(page.getByRole('link', { name: 'Consents' })).toHaveCount(0);
+    await page.goto('/profile?tab=consents');
+    await expect(details).toBeVisible();
+    await expect(page.locator('[data-profile-consents]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Consents' })).toHaveCount(0);
+    await page.locator('[data-app-shell]').evaluate(el => el.setAttribute('data-shell-test', 'persistent'));
     await page.getByRole('link', { name: 'Security' }).click();
     await expect(page).toHaveURL(/\/profile\?tab=security$/);
     await expect(password).toBeVisible();
