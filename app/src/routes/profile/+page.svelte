@@ -39,6 +39,10 @@
   const t = $derived(appProfileCopy(locale));
   // GDPR owns the preferences and its single runtime. No hard dependency on the optional outlet.
   const ConsentOutlet = import.meta.glob<Component<{ profile?: boolean; scope?: 'app' | 'front'; language?: string }> | undefined>('../../../gdpr/ConsentOutlet.svelte', { eager: true, import: 'default' })['../../../gdpr/ConsentOutlet.svelte'];
+  // Optional security providers are discovered only after module assembly.
+  const securityOutlets = Object.entries(import.meta.glob<Component<{ language: string }>>(
+    '../../../*/ProfileSecurity.svelte', { eager: true, import: 'default' }
+  ));
   const tab = $derived(page.url.searchParams.get('tab') === 'security' ? 'security' : page.url.searchParams.get('tab') === 'consents' && ConsentOutlet ? 'consents' : 'details');
   const profilePath = resolve('/profile' as Path);
 
@@ -227,6 +231,11 @@
         </button>
       </form>
       </section>
+      {#each securityOutlets as [path, SecurityOutlet] (path)}
+        <section class="profile-card" data-profile-security-provider>
+          <SecurityOutlet language={locale} />
+        </section>
+      {/each}
       {:else if ConsentOutlet}
       <section class="profile-card" data-profile-consents>
         <ConsentOutlet profile scope="app" language={locale} />
