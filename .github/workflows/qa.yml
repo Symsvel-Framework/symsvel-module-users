@@ -53,7 +53,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-app
-          ref: dev
+          # Temporary reference for isolated session QA; restore dev before integration.
+          ref: 42e1a81ea7ebd18e058a0429fc52a88f913b75a8
           path: assembled-app
           token: ${{ github.token }}
       - uses: actions/setup-node@v4

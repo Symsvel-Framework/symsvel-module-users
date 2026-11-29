@@ -512,3 +512,7 @@ Le profil App sépare les informations personnelles et la sécurité. L'onglet C
 ## Gestion des consentements dans le profil (29/11/2026)
 
 L'onglet Consentements demande explicitement le mode profile à l'outlet GDPR facultatif. Les accords et les finalités non autorisées sont séparés et chaque accord expose sa date enregistrée et l'action de retrait ou d'acceptation. Le lien légal reste secondaire, le retour Dashboard redondant avec le menu est supprimé sur le profil entier. Users ne persiste aucun consentement ; le runtime GDPR et le navigateur restent seuls propriétaires des choix. Le CT assemble deux finalités, vérifie la date conservée après action sur l'autre, l'absence de bandeau flottant et la navigation interne. La CI assemble GDPR depuis dev (PR GDPR #2 intégrée).
+
+## Rechargement du profil App (29/11/2026)
+
+Les CT navigateur assemblés utilisent désormais le transport navigateur App par cookie HttpOnly. Ils vérifient le refresh sans secret dans le JSON, la conservation du profil et de l'onglet Consentements après reload, et la persistance distincte des choix GDPR. Aucun changement métier Users. La branche de qualification cible temporairement le commit App 42e1a81ea7ebd18e058a0429fc52a88f913b75a8 ; rétablir dev dans la CI avant intégration.

@@ -1,13 +1,21 @@
 import { expect, test } from '@playwright/test';
 
 const tokens = {
-  access_token: 'a'.repeat(43), expires_at: '2099-01-01T00:00:00+00:00', token_type: 'Bearer', refresh_token: 'b'.repeat(43), refresh_expires_at: '2099-02-01T00:00:00+00:00'
+  access_token: 'a'.repeat(43), expires_at: '2099-01-01T00:00:00+00:00', token_type: 'Bearer'
 };
 
 for (const multiple of [false, true]) {
   test('profile shell and language selector: multiple=' + multiple, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.route('**/apiopen/auth/login?*', route => route.fulfill({ json: tokens }));
+    let refreshes = 0;
+    await page.route('**/apiopen/auth/browser/login?*', route => route.fulfill({
+      json: tokens, headers: { 'Set-Cookie': 'symsvel-app-refresh-local=profile-qa; HttpOnly; SameSite=Strict; Path=/' }
+    }));
+    await page.route('**/apiopen/auth/browser/refresh?*', async route => {
+      refreshes++;
+      expect((await route.request().allHeaders()).cookie).toContain('symsvel-app-refresh-local=profile-qa');
+      return route.fulfill({ json: tokens });
+    });
     await page.route('**/api/auth/me?*', route => route.fulfill({ json: { id: 7, context: 'app' } }));
     
     await page.route('**/api/users/profile?*', route => route.fulfill({ json: { data: { id: 7, email: 'profile@example.test', language: 'en', email_verified: true } } }));
@@ -29,7 +37,7 @@ for (const multiple of [false, true]) {
     await expect(password).toHaveCount(0);
     await expect(page.locator('[data-profile-language]')).toHaveCount(multiple ? 1 : 0);
     await expect(page.getByRole('link', { name: 'Consents' })).toHaveCount(0);
-    // Exercise a real client-side deep link without losing the in-memory App session.
+    // Exercise a real client-side deep link without remounting the shell.
     await page.locator('.profile-tabs').evaluate(nav => {
       const link = document.createElement('a');
       link.href = '/profile?tab=consents';
@@ -52,5 +60,9 @@ for (const multiple of [false, true]) {
     await page.getByRole('link', { name: 'Personal information' }).click();
     await expect(details).toBeVisible();
     await expect(page.locator('[data-app-shell]')).toHaveAttribute('data-shell-test', 'persistent');
+    await page.reload();
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(details).toContainText('profile@example.test');
+    expect(refreshes).toBe(1);
   });
 }

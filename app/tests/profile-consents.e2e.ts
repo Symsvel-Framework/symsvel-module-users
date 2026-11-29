@@ -9,13 +9,20 @@ test('profile uses the single GDPR runtime and supports independent dated consen
   const dateA = '2026-11-27T14:00:00+00:00';
   const dateB = '2026-11-28T15:00:00+00:00';
   const tokens = {
-    access_token: 'a'.repeat(43), expires_at: '2099-01-01T00:00:00+00:00', token_type: 'Bearer',
-    refresh_token: 'b'.repeat(43), refresh_expires_at: '2099-02-01T00:00:00+00:00'
+    access_token: 'a'.repeat(43), expires_at: '2099-01-01T00:00:00+00:00', token_type: 'Bearer'
   };
   const state = () => ({ enabled: true, complete: true, version: (writes + 1).toString(16).padStart(32, '0'), expires_at: '2099-01-01T00:00:00Z', purposes: [{ subject: 'tracker-example', revision: 1, name: 'Example', purpose: 'Audience', description: 'Description', privacy_url: 'https://example.invalid/privacy', decided: true, granted: grantedA, accepted_at: grantedA ? dateA : null }, { subject: 'tracker-other', revision: 1, name: 'Other tracker', purpose: 'Statistics', description: 'Description', privacy_url: 'https://example.invalid/privacy', decided: true, granted: grantedB, accepted_at: grantedB ? dateB : null }] });
   await page.addInitScript(token => localStorage.setItem('symsvel.gdpr.app', token), credential);
   await page.route('**/apiopen/project', route => route.fulfill({ json: { data: { name: 'GDPR CT' } } }));
-  await page.route('**/apiopen/auth/login?*', route => route.fulfill({ json: tokens }));
+  let refreshes = 0;
+  await page.route('**/apiopen/auth/browser/login?*', route => route.fulfill({
+    json: tokens, headers: { 'Set-Cookie': 'symsvel-app-refresh-local=consent-qa; HttpOnly; SameSite=Strict; Path=/' }
+  }));
+  await page.route('**/apiopen/auth/browser/refresh?*', async route => {
+    refreshes++;
+    expect((await route.request().allHeaders()).cookie).toContain('symsvel-app-refresh-local=consent-qa');
+    return route.fulfill({ json: tokens });
+  });
   await page.route('**/api/auth/me?*', route => route.fulfill({ json: { id: 7, context: 'app' } }));
   await page.route('**/api/users/profile?*', route => route.fulfill({ json: { data: { id: 7, email: 'profile@example.test', language: 'en', email_verified: true } } }));
   await page.route('**/apiopen/languages?*', route => route.fulfill({ json: { data: [{ iso_code: 'en', name: 'English', primary: true }] } }));
@@ -69,4 +76,10 @@ test('profile uses the single GDPR runtime and supports independent dated consen
   await expect(notGranted.locator(trackerA)).toBeVisible();
   await expect(granted.locator(trackerB).locator('time')).toHaveAttribute('datetime', dateB);
   expect(reads).toBe(1);
+  await page.reload();
+  await expect(page).toHaveURL(/\/profile\?tab=consents$/);
+  await expect(notGranted.locator(trackerA)).toBeVisible();
+  await expect(granted.locator(trackerB).locator('time')).toHaveAttribute('datetime', dateB);
+  expect(refreshes).toBe(1);
+  expect(reads).toBe(2);
 });
