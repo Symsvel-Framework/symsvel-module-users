@@ -515,4 +515,4 @@ L'onglet Consentements demande explicitement le mode profile à l'outlet GDPR fa
 
 ## Rechargement du profil App (29/11/2026)
 
-Les CT navigateur assemblés utilisent désormais le transport navigateur App par cookie HttpOnly. Ils vérifient le refresh sans secret dans le JSON, la conservation du profil et de l'onglet Consentements après reload, et la persistance distincte des choix GDPR. Aucun changement métier Users. La branche de qualification cible temporairement le commit App 42e1a81ea7ebd18e058a0429fc52a88f913b75a8 ; rétablir dev dans la CI avant intégration.
+Les CT navigateur assemblés utilisent désormais le transport navigateur App par cookie HttpOnly. Ils vérifient le refresh sans secret dans le JSON, la conservation du profil et de l'onglet Consentements après reload, et la persistance distincte des choix GDPR. Aucun changement métier Users. La CI assemble App depuis la branche dev intégrant le transport navigateur.
