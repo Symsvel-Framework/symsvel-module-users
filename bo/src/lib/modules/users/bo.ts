@@ -50,7 +50,7 @@ const messages = {
 export function isNeutralized(user: BoUser): boolean { return typeof user.anonymized_at === 'string' && user.anonymized_at.length > 0; }
 export type BoUsersCopy = (typeof messages)['fr'];
 export function boUsersCopy(language: string | null): BoUsersCopy {
-  const base = language?.toLowerCase().split('-')[0] === 'en' ? messages.en : messages.fr;
+  const base = language?.trim().toLowerCase().replace(/_/g, '-').split('-')[0] === 'fr' ? messages.fr : messages.en;
   return Object.fromEntries(Object.entries(base).map(([key, value]) => [
     key, generatedTranslation(language, 'bo.users.' + key) ?? value
   ])) as BoUsersCopy;

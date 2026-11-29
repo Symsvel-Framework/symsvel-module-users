@@ -97,7 +97,7 @@ const copy = {
 };
 export type AppProfileCopy = typeof copy.fr;
 export function appProfileCopy(locale: string | null): AppProfileCopy {
-  const source = locale?.toLowerCase().startsWith('en') ? copy.en : copy.fr;
+  const source = locale?.trim().toLowerCase().replace(/_/g, '-').split('-')[0] === 'fr' ? copy.fr : copy.en;
   return Object.fromEntries(Object.entries(source).map(([key, value]) =>
     [key, generatedTranslation(locale, 'app.users.profile.' + key) ?? value])) as AppProfileCopy;
 }

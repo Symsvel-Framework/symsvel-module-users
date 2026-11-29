@@ -5,6 +5,7 @@ describe('App personal profile translations', () => {
   it('supplies the same field contract for both locales', () => {
     expect(appProfileCopy('fr').title).toBe('Mon profil');
     expect(appProfileCopy('en').title).toBe('My profile');
+    expect(appProfileCopy('es-ES').title).toBe('My profile');
     expect(appProfileCopy('fr').email).toBeTruthy();
   });
 });

@@ -516,3 +516,7 @@ L'onglet Consentements demande explicitement le mode profile à l'outlet GDPR fa
 ## Rechargement du profil App (29/11/2026)
 
 Les CT navigateur assemblés utilisent désormais le transport navigateur App par cookie HttpOnly. Ils vérifient le refresh sans secret dans le JSON, la conservation du profil et de l'onglet Consentements après reload, et la persistance distincte des choix GDPR. Aucun changement métier Users. La CI assemble App depuis la branche dev intégrant le transport navigateur.
+
+## English interface fallback (2026-11-29)
+
+Native French and English copy follows the requested normalized language, with English for unsupported locales. Module-owned dictionary keys and generated project overrides keep their existing priority. No account preference, consent, API error code, permission or database value changes. Profile and registration presentation tests cover unsupported or absent locales. Local CT is required.

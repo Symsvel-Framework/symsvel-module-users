@@ -35,7 +35,7 @@
   let saving = $state(false);
   let error = $state('');
   let notice = $state('');
-  const locale = $derived($uiLanguage ?? (typeof navigator === 'undefined' ? 'fr' : navigator.language));
+  const locale = $derived($uiLanguage ?? (typeof navigator === 'undefined' ? 'en' : navigator.language));
   const t = $derived(appProfileCopy(locale));
   // GDPR owns the preferences and its single runtime. No hard dependency on the optional outlet.
   const ConsentOutlet = import.meta.glob<Component<{ profile?: boolean; scope?: 'app' | 'front'; language?: string }> | undefined>('../../../gdpr/ConsentOutlet.svelte', { eager: true, import: 'default' })['../../../gdpr/ConsentOutlet.svelte'];
