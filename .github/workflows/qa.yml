@@ -97,7 +97,7 @@ jobs:
           npm run test:unit -- --run
           npx playwright test src/routes/registration.e2e.ts src/routes/profile.e2e.ts
 
-      - name: Checkout GDPR on dev for real profile integration
+      - name: Checkout GDPR for real profile integration
         uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-gdpr

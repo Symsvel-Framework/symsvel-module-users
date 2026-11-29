@@ -508,3 +508,7 @@ Le contrat GDPR testé par Users est désormais celui de la branche `dev-dev` in
 ## Profil par onglets (28/11/2026)
 
 Le profil App sépare les informations personnelles et la sécurité. L'onglet Consentements apparaît si le composant `ConsentOutlet.svelte` de GDPR est synchronisé ; il ne crée aucun service de consentement ou stockage Users. Le runtime unique GDPR fournit le formulaire au travers du contexte du layout App. Navigation accessible par liens et paramètre `tab`, choix navigateur/scope, sans association à l'identité. Les modifications email et mot de passe conservent leurs API et contrôles. Tests navigateur des onglets et du parcours avec/sans GDPR ; mettre à jour App avant les modules.
+
+## Gestion des consentements dans le profil (29/11/2026)
+
+L'onglet Consentements demande explicitement le mode profile à l'outlet GDPR facultatif. Les accords et les finalités non autorisées sont séparés et chaque accord expose sa date enregistrée et l'action de retrait ou d'acceptation. Le lien légal reste secondaire, le retour Dashboard redondant avec le menu est supprimé sur le profil entier. Users ne persiste aucun consentement ; le runtime GDPR et le navigateur restent seuls propriétaires des choix. Le CT assemble deux finalités, vérifie la date conservée après action sur l'autre, l'absence de bandeau flottant et la navigation interne. La CI assemble GDPR depuis dev (PR GDPR #2 intégrée).
