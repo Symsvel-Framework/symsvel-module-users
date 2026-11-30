@@ -1,7 +1,7 @@
 name: QA
 on:
   push:
-    branches: [dev, main, feat/app-credential-confirmation]
+    branches: [dev, main]
   pull_request:
     branches: [dev, main]
     types: [opened, synchronize, reopened]
@@ -44,10 +44,6 @@ jobs:
             fi
           done
           export COMPOSER_AUTH="$(php -r 'echo json_encode(["github-oauth" => ["github.com" => getenv("SYMSVEL_READ_TOKEN")]], JSON_THROW_ON_ERROR);')"
-          # Temporary branch-only alias while Auth PR #7 is isolated.
-          if [ "$GITHUB_REF_NAME" = "feat/app-credential-confirmation" ]; then
-            composer require --no-update 'symsvel-framework/module-auth:dev-feat/external-app-login as dev-dev'
-          fi
           composer install --no-interaction --prefer-dist --no-progress
           composer audit --locked
       - name: Verify Auth development contract
