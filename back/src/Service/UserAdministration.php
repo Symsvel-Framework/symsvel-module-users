@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use SymSvel\Module\Auth\Token\TokenSessionRevoker;
 use SymSvel\Module\Auth\Token\TokenSubject;
+use SymSvel\Module\Users\Entity\User;
 
 /** BO account mutations, isolated from the public registration rate limiter. */
 final readonly class UserAdministration
@@ -21,15 +22,20 @@ final readonly class UserAdministration
     /** @throws \DomainException when the email already belongs to another user */
     public function create(string $email, string $password, \DateTimeImmutable $now, ?string $language = null): int
     {
-        $email = self::email($email);
         if (strlen($password) < 12 || strlen($password) > 1024 || str_contains($password, "\0")) {
             throw new \InvalidArgumentException('Invalid user password.');
         }
+        return $this->createAccount($email, password_hash($password, PASSWORD_ARGON2ID), $now, $language);
+    }
+
+    private function createAccount(string $email, string $passwordHash, \DateTimeImmutable $now, ?string $language): int
+    {
+        $email = self::email($email);
         try {
             $this->connection->insert('symsvel_users', [
                 'email' => $email,
                 'language' => $language,
-                'password_hash' => password_hash($password, PASSWORD_ARGON2ID),
+                'password_hash' => $passwordHash,
                 'enabled' => true,
                 'email_verified_at' => null,
                 'created_at' => $now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'),
@@ -44,26 +50,45 @@ final readonly class UserAdministration
         return (int) $id;
     }
 
-    /**
-     * BO account invitation: the initial credential is generated with a
-     * cryptographically secure random value and is never returned to the caller.
-     * Only the emailed single-use activation token can set a usable password.
-     */
+    /** BO invitation: only the emailed activation token can set the initial password. */
     public function invite(string $email, \DateTimeImmutable $now, ?string $language = null): int
     {
-        return $this->create($email, bin2hex(random_bytes(32)), $now, $language);
+        return $this->createAccount($email, User::INVITATION_PENDING_PASSWORD, $now, $language);
     }
 
-    /** Pending addresses may be re-invited by an ACL-authorized BO actor. */
-    public function pendingInvitationEmail(int $id): ?string
+    /**
+     * Internal external identity registration. The provider must own the outer
+     * transaction, verify the mailbox authoritatively and attach its identity
+     * before commit. No implicit mailbox confirmation or account reuse here.
+     */
+    public function createExternal(string $email, \DateTimeImmutable $now, ?string $language = null): int
+    {
+        if (!$this->connection->isTransactionActive()) {
+            throw new \LogicException('External registration requires the owner transaction.');
+        }
+        return $this->createAccount($email, User::EXTERNAL_PENDING_PASSWORD, $now, $language);
+    }
+
+    /** @return array{email:string,invitation:bool}|null */
+    public function pendingMailbox(int $id): ?array
     {
         if ($id < 1) return null;
-        $email = $this->connection->fetchOne(
-            'SELECT email FROM symsvel_users WHERE id = ? AND enabled = ? AND email_verified_at IS NULL',
+        $row = $this->connection->fetchAssociative(
+            'SELECT email, password_hash FROM symsvel_users WHERE id = ? AND enabled = ? AND email_verified_at IS NULL AND anonymized_at IS NULL',
             [$id, true],
             [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::BOOLEAN],
         );
-        return is_string($email) ? $email : null;
+        return $row === false ? null : [
+            'email' => (string) $row['email'],
+            'invitation' => $row['password_hash'] === User::INVITATION_PENDING_PASSWORD,
+        ];
+    }
+
+    /** Pending invitations, not ordinary unverified registrations. */
+    public function pendingInvitationEmail(int $id): ?string
+    {
+        $pending = $this->pendingMailbox($id);
+        return $pending !== null && $pending['invitation'] ? $pending['email'] : null;
     }
 
     /**

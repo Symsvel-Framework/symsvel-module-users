@@ -21,6 +21,9 @@ use SymSvel\Module\Auth\Token\AppPrincipalSecurityData;
 use SymSvel\Module\Auth\Token\AppPrincipalSecurityContributor;
 use SymSvel\Module\Users\Gdpr\UserRetentionOwner;
 use SymSvel\Module\Users\Service\UserAdministration;
+use SymSvel\Module\Users\Entity\User;
+use SymSvel\Module\Users\Auth\UserPasswordResetIdentity;
+use SymSvel\Module\Auth\Token\TokenSubject;
 
 final class UserAdministrationTest extends TestCase
 {
@@ -60,7 +63,7 @@ final class UserAdministrationTest extends TestCase
         $users->create('test@example.test', 'second-password-123', new \DateTimeImmutable());
     }
 
-    public function testInviteCreatesAnUnverifiedAccountWithUnknownRandomCredential(): void
+    public function testInviteCreatesAnUnverifiedAccountWithoutPassword(): void
     {
         [$users, $db] = $this->fixture();
         $id = $users->invite(' INVITED@Example.test ', new \DateTimeImmutable('2026-11-16T14:00:00Z'));
@@ -69,9 +72,37 @@ final class UserAdministrationTest extends TestCase
         self::assertNull($db->fetchOne('SELECT language FROM symsvel_users WHERE id = ?', [$id]));
         self::assertNull($row['email_verified_at']);
         self::assertSame(1, (int) $row['enabled']);
-        self::assertSame('argon2id', password_get_info((string) $row['password_hash'])['algoName']);
+        self::assertSame(User::INVITATION_PENDING_PASSWORD, $row['password_hash']);
+        self::assertFalse(password_verify(User::INVITATION_PENDING_PASSWORD, $row['password_hash']));
         self::assertSame('invited@example.test', $users->pendingInvitationEmail($id));
         self::assertNull($users->pendingInvitationEmail(999));
+    }
+
+    public function testPendingFlowsAndExternalFirstPasswordAreDistinct(): void
+    {
+        [$users, $db] = $this->fixture();
+        $now = new \DateTimeImmutable();
+        $local = $users->create('local@example.test', 'correct-password-123', $now);
+        $invite = $users->invite('invite@example.test', $now);
+        $external = $db->transactional(fn () => $users->createExternal('external@example.test', $now));
+        self::assertSame(['email' => 'local@example.test', 'invitation' => false], $users->pendingMailbox($local));
+        self::assertNull($users->pendingInvitationEmail($local));
+        self::assertSame(['email' => 'invite@example.test', 'invitation' => true], $users->pendingMailbox($invite));
+        self::assertSame(['email' => 'external@example.test', 'invitation' => false], $users->pendingMailbox($external));
+        self::assertSame(User::EXTERNAL_PENDING_PASSWORD, $db->fetchOne('SELECT password_hash FROM symsvel_users WHERE id = ?', [$external]));
+        $owner = new UserPasswordResetIdentity($db);
+        $subject = new TokenSubject('app', $external);
+        $hash = password_hash('new-password-123!', PASSWORD_ARGON2ID);
+        self::assertNull($owner->recoveryEmail($subject));
+        self::assertFalse($owner->replacePassword($subject, $hash));
+        self::assertTrue($owner->confirmEmail($subject, hash('sha256', 'external@example.test'), $now));
+        self::assertSame('external@example.test', $owner->recoveryEmail($subject));
+        self::assertFalse($db->transactional(fn () => $owner->activateInvitation($subject, hash('sha256', 'external@example.test'), $hash, $now)));
+        self::assertTrue($owner->replacePassword($subject, $hash));
+        self::assertTrue(password_verify('new-password-123!', $db->fetchOne('SELECT password_hash FROM symsvel_users WHERE id = ?', [$external])));
+        self::assertNull($users->pendingMailbox($external));
+        $this->expectException(\LogicException::class);
+        $users->createExternal('outside@example.test', $now);
     }
 
     public function testChangingEmailClearsVerificationAndPendingTokens(): void

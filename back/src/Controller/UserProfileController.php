@@ -186,7 +186,7 @@ final readonly class UserProfileController
         return $user instanceof User && $user->isEnabled() ? $user : null;
     }
 
-    /** @return array{id:int,email:string,language:?string,email_verified:bool} */
+    /** @return array{id:int,email:string,language:?string,email_verified:bool,has_local_password:bool} */
     public static function present(User $user): array
     {
         return [
@@ -194,6 +194,7 @@ final readonly class UserProfileController
             'email' => $user->getEmail(),
             'language' => $user->getLanguage(),
             'email_verified' => $user->getEmailVerifiedAt() !== null,
+            'has_local_password' => $user->hasLocalPassword(),
         ];
     }
 

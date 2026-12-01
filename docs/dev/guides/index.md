@@ -32,3 +32,9 @@ Le profil App conserve le shell de son interface. Les informations de compte et 
 ### Scopes natifs
 
 Back, BO et App. Le BO conserve `/users` ; App fournit `/register`, `/activate`, `/profile` et `/verify-email-change`. Les anciennes routes de test App/Front ne sont plus distribuées.
+
+## Invitation, confirmation, mot de passe / Invitation, confirmation, password
+
+FR : depuis la liste BO, renvoyer le lien adapté au compte en attente : invitation pour choisir un mot de passe, confirmation d'adresse pour une inscription App. La route de renvoi historique reste compatible ; le statut indique invitation_resent, verification_resent ou mail_unavailable. Un compte inscrit via Google pourra définir son premier mot de passe par récupération native après preuve de sa boîte. L'API du profil ne divulgue qu'un booléen has_local_password, jamais le hash. Les anciennes invitations sans marqueur nécessitent confirmation de boîte puis récupération ; aucun hash historique n'est changé automatiquement.
+
+EN: resend the appropriate link from BO: password-choosing invitation for invited accounts, mailbox verification for App signups. The existing resend route returns invitation_resent, verification_resent or mail_unavailable. Google registrations can set a first local password through native verified-mailbox recovery. The profile returns only has_local_password, never the hash. Legacy pending invitations without a marker require mailbox verification then recovery; historical hashes are not changed automatically.

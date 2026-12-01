@@ -11,6 +11,10 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\UniqueConstraint(name: 'uniq_symsvel_users_email', columns: ['email'])]
 class User
 {
+    /** Non-hash states: neither value can authenticate with password_verify(). */
+    public const INVITATION_PENDING_PASSWORD = '!INVITATION_PENDING!';
+    public const EXTERNAL_PENDING_PASSWORD = '!EXTERNAL_PASSWORD_PENDING!';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -65,6 +69,7 @@ class User
     public function getEmail(): string { return $this->email; }
     public function getEmailVerifiedAt(): ?\DateTimeImmutable { return $this->emailVerifiedAt; }
     public function getPasswordHash(): string { return $this->passwordHash; }
+    public function hasLocalPassword(): bool { return password_get_info($this->passwordHash)['algoName'] === 'argon2id'; }
     public function isEnabled(): bool { return $this->enabled && $this->anonymizedAt === null; }
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
 }
