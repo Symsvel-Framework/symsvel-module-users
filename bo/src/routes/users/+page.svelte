@@ -82,7 +82,7 @@
       key: 'edit', label: t.edit, disabled: isNeutralized, onClick: (row) => edit(row)
     },
     {
-      key: 'resend', label: (row) => row.email_verified ? t.verified : t.resend,
+      key: 'resend', label: (row) => row.email_verified ? t.verified : row.invitation_pending ? t.resend : t.resendVerification,
       disabled: (row) => isNeutralized(row) || row.email_verified || !row.enabled || resending !== null,
       onClick: (row) => { void resend(row.id); }
     },
@@ -194,12 +194,13 @@
     error = '';
     message = '';
     try {
-      const result = await boApi<{ invitation_sent: boolean }>(
+      const result = await boApi<{ status: string; invitation_sent: boolean; confirmation_sent?: boolean }>(
         `/apibo/users/${id}/invitations/resend`, {
           method: 'POST', body: JSON.stringify({ locale })
         }
       );
-      message = result.invitation_sent ? t.resent : t.mailPending;
+      message = result.status === 'verification_resent' && result.confirmation_sent ? t.verificationResent
+        : result.invitation_sent ? t.resent : t.mailPending;
     } catch (cause) {
       error = explain(cause);
     } finally {

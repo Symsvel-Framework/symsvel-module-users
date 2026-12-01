@@ -66,3 +66,33 @@ for (const multiple of [false, true]) {
     expect(refreshes).toBe(1);
   });
 }
+
+test('external account sets first password through native recovery without the current password or logout', async ({ page }) => {
+  let resetRequests = 0;
+  let logoutRequests = 0;
+  await page.route('**/apiopen/auth/browser/refresh?*', route => route.fulfill({ json: tokens }));
+  await page.route('**/api/auth/me?*', route => route.fulfill({ json: { id: 8, context: 'app' } }));
+  await page.route('**/api/users/profile?*', route => route.fulfill({
+    json: { data: { id: 8, email: 'external@example.test', language: 'en', email_verified: true, has_local_password: false } }
+  }));
+  await page.route('**/apiopen/languages?*', route => route.fulfill({ json: { data: [{ iso_code: 'en', name: 'English', primary: true }] } }));
+  await page.route('**/apiopen/auth/browser/logout?*', route => {
+    logoutRequests++;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/apiopen/auth/password-reset/request?*', async route => {
+    resetRequests++;
+    expect(route.request().postDataJSON()).toEqual({ email: 'external@example.test', locale: 'en' });
+    expect((await route.request().allHeaders()).authorization).toBeUndefined();
+    return route.fulfill({ status: 202, json: { status: 'accepted' } });
+  });
+  await page.goto('/profile?tab=security');
+  const panel = page.locator('[data-profile-password]');
+  await expect(panel.getByRole('heading', { name: 'Set my password' })).toBeVisible();
+  await expect(panel.getByLabel('Current password')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Send a link to set my password' }).click();
+  await expect(panel.getByRole('status')).toContainText('If your request was accepted');
+  await expect(page).toHaveURL(/\/profile\?tab=security$/);
+  expect(resetRequests).toBe(1);
+  expect(logoutRequests).toBe(0);
+});

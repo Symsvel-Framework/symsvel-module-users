@@ -1,6 +1,6 @@
 import { generatedTranslation } from '../../i18n/generated-translations';
 
-export type AppSelfProfile = { id: number; email: string; language: string | null; email_verified: boolean };
+export type AppSelfProfile = { id: number; email: string; language: string | null; email_verified: boolean; has_local_password?: boolean };
 export type AppSelfProfileResponse = { data: AppSelfProfile };
 export type ProfileLanguage = { iso_code: string; name: string; primary: boolean };
 const copy = {
@@ -26,6 +26,13 @@ const copy = {
     "password": "Réinitialiser mon mot de passe",
     "readonly": "L’adresse e-mail ne peut pas être modifiée sans confirmation de la nouvelle boîte.",
     "passwordTitle": "Changer mon mot de passe",
+    "firstPasswordTitle": "Définir mon mot de passe",
+    "firstPasswordHelp": "Votre compte ne possède pas encore de mot de passe local. Définissez-en un grâce au lien envoyé à votre adresse confirmée, notamment avant de dissocier un compte de connexion externe.",
+    "sendPasswordLink": "Envoyer un lien pour définir mon mot de passe",
+    "forgotPasswordLink": "Envoyer un lien de réinitialisation",
+    "passwordLinkAccepted": "Si la demande a été acceptée, un lien vous sera envoyé par e-mail. Consultez votre boîte de réception.",
+    "passwordLinkFailed": "Impossible de demander le lien pour le moment. Réessayez.",
+    "passwordRequiredForEmail": "Définissez d’abord un mot de passe local depuis l’onglet Sécurité pour modifier votre adresse e-mail.",
     "currentPassword": "Mot de passe actuel",
     "newPassword": "Nouveau mot de passe",
     "confirmPassword": "Confirmer le nouveau mot de passe",
@@ -71,6 +78,13 @@ const copy = {
     "password": "Reset my password",
     "readonly": "The email address cannot be changed without verifying the new mailbox.",
     "passwordTitle": "Change my password",
+    "firstPasswordTitle": "Set my password",
+    "firstPasswordHelp": "Your account does not have a local password yet. Set one using the link sent to your verified email address, especially before unlinking an external sign-in account.",
+    "sendPasswordLink": "Send a link to set my password",
+    "forgotPasswordLink": "Send a password reset link",
+    "passwordLinkAccepted": "If your request was accepted, an email with a link will be sent. Check your inbox.",
+    "passwordLinkFailed": "Unable to request a link right now. Try again.",
+    "passwordRequiredForEmail": "Set a local password in the Security tab before changing your email address.",
     "currentPassword": "Current password",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",

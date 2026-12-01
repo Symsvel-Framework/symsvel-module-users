@@ -6,6 +6,7 @@ export type BoUser = {
   language: string | null;
   enabled: boolean;
   email_verified: boolean;
+  invitation_pending?: boolean;
   created_at: string;
   anonymized_at?: string | null;
 };
@@ -21,11 +22,11 @@ const messages = {
     enabled: 'Actif', disabled: 'Désactivé', anonymized: 'Neutralisé', verified: 'Vérifié', unverified: 'Non vérifié',
     state: 'État', emailState: 'Adresse', createdAt: 'Créé le', actions: 'Actions',
     search: 'Rechercher', searchHint: 'Adresse e-mail…', resend: 'Renvoyer l’invitation',
-    resent: 'Nouvelle invitation envoyée.', edit: 'Modifier',
+    resent: 'Nouvelle invitation envoyée.', resendVerification: 'Renvoyer la confirmation d’adresse', verificationResent: 'Nouvelle confirmation d’adresse envoyée.', edit: 'Modifier',
     save: 'Enregistrer', saving: 'Enregistrement…', cancel: 'Annuler', delete: 'Supprimer',
     confirmDelete: 'Supprimer définitivement cet utilisateur ?',
     created: 'Utilisateur invité.', updated: 'Utilisateur modifié.', deleted: 'Utilisateur supprimé.',
-    mailPending: 'E-mail non délivré. Une nouvelle invitation peut être envoyée depuis la liste.',
+    mailPending: 'E-mail non délivré. Le lien peut être renvoyé depuis la liste.',
     forbidden: 'Action non autorisée.', conflict: 'Adresse déjà utilisée.', invalid: 'Saisie invalide.',
     session: 'Session expirée. Reconnectez-vous.', failure: 'Opération impossible.'
   },
@@ -38,11 +39,11 @@ const messages = {
     enabled: 'Active', disabled: 'Disabled', anonymized: 'De-identified', verified: 'Verified', unverified: 'Unverified',
     state: 'Status', emailState: 'Email', createdAt: 'Created', actions: 'Actions',
     search: 'Search', searchHint: 'Email address…', resend: 'Resend invitation',
-    resent: 'New invitation sent.', edit: 'Edit',
+    resent: 'New invitation sent.', resendVerification: 'Resend email confirmation', verificationResent: 'New email confirmation sent.', edit: 'Edit',
     save: 'Save', saving: 'Saving…', cancel: 'Cancel', delete: 'Delete',
     confirmDelete: 'Permanently delete this user?',
     created: 'User invited.', updated: 'User updated.', deleted: 'User deleted.',
-    mailPending: 'Email not delivered. You can resend an invitation from the list.',
+    mailPending: 'Email not delivered. You can resend the link from the list.',
     forbidden: 'Permission denied.', conflict: 'Email already in use.', invalid: 'Invalid input.',
     session: 'Session expired. Please sign in.', failure: 'Operation failed.'
   }

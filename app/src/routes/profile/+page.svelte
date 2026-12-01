@@ -30,6 +30,10 @@
   let passwordBusy = $state(false);
   let passwordError = $state('');
   let passwordNotice = $state('');
+  let resetBusy = $state(false);
+  let resetAccepted = $state(false);
+  let resetError = $state('');
+  const needsFirstPassword = $derived(profile?.has_local_password === false);
   const passwordPolicy = $derived(passwordStrength(newPassword));
   let loading = $state(true);
   let saving = $state(false);
@@ -97,7 +101,7 @@
 
   async function changeEmail(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (emailBusy || !profile) return;
+    if (emailBusy || !profile || needsFirstPassword) return;
     emailError = '';
     emailNotice = '';
     if (!newEmail.includes('@') || newEmail.trim().toLowerCase() === profile.email.toLowerCase()) {
@@ -125,9 +129,27 @@
     }
   }
 
+  // Reuse the native Auth recovery endpoint, without signing out or sending credentials.
+  async function requestPasswordLink(): Promise<void> {
+    if (resetBusy || resetAccepted || !profile?.email_verified) return;
+    resetBusy = true;
+    resetError = '';
+    try {
+      await api<{ status: 'accepted' }>('/apiopen/auth/password-reset/request', {
+        public: true, method: 'POST',
+        body: JSON.stringify({ email: profile.email, locale: locale.toLowerCase().startsWith('fr') ? 'fr' : 'en' })
+      });
+      resetAccepted = true;
+    } catch {
+      resetError = t.passwordLinkFailed;
+    } finally {
+      resetBusy = false;
+    }
+  }
+
   async function changePassword(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (passwordBusy) return;
+    if (passwordBusy || needsFirstPassword) return;
     passwordError = '';
     passwordNotice = '';
     if (newPassword !== confirmPassword) {
@@ -194,6 +216,11 @@
       {/if}
 
       <div class="profile-divider"></div>
+      {#if needsFirstPassword}
+        <h2>{t.emailChangeTitle}</h2>
+        <p>{t.passwordRequiredForEmail}</p>
+        <p><a href={resolve('/profile?tab=security' as Path)}>{t.securityTab}</a></p>
+      {:else}
       <form class="form" onsubmit={changeEmail}>
         <h2>{t.emailChangeTitle}</h2>
         {#if emailError}<p class="alert" role="alert">{emailError}</p>{/if}
@@ -209,9 +236,14 @@
           {t.sendEmailConfirmation}
         </button>
       </form>
+      {/if}
       </section>
       {:else if tab === 'security'}
       <section class="profile-card" data-profile-password>
+      {#if needsFirstPassword}
+        <h2>{t.firstPasswordTitle}</h2>
+        <p>{t.firstPasswordHelp}</p>
+      {:else}
       <form class="form" onsubmit={changePassword}>
         <h2>{t.passwordTitle}</h2>
         {#if passwordError}<p class="alert" role="alert">{passwordError}</p>{/if}
@@ -230,6 +262,20 @@
           {t.passwordSave}
         </button>
       </form>
+      {/if}
+      {#if profile.email_verified}
+        {#if !needsFirstPassword}<div class="profile-divider"></div>{/if}
+        {#if resetError}<p class="alert" role="alert">{resetError}</p>{/if}
+        {#if resetAccepted}
+          <p class="success" role="status">{t.passwordLinkAccepted}</p>
+        {:else}
+          <div class="form">
+            <button type="button" disabled={resetBusy} onclick={requestPasswordLink}>
+              {resetBusy ? t.busy : needsFirstPassword ? t.sendPasswordLink : t.forgotPasswordLink}
+            </button>
+          </div>
+        {/if}
+      {/if}
       </section>
       {#each securityOutlets as [path, SecurityOutlet] (path)}
         <section class="profile-card" data-profile-security-provider>

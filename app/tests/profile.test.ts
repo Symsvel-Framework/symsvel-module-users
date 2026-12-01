@@ -7,6 +7,9 @@ describe('App personal profile translations', () => {
     expect(appProfileCopy('en').title).toBe('My profile');
     expect(appProfileCopy('es-ES').title).toBe('My profile');
     expect(appProfileCopy('fr').email).toBeTruthy();
+    expect(appProfileCopy('fr').firstPasswordTitle).toBe('Définir mon mot de passe');
+    expect(appProfileCopy('de-DE').firstPasswordTitle).toBe('Set my password');
+    expect(Object.keys(appProfileCopy('fr')).sort()).toEqual(Object.keys(appProfileCopy('en')).sort());
   });
 });
 
@@ -20,6 +23,8 @@ it('offers email and password changes alongside language, never another account 
   expect(source).toContain('new_email');
   expect(source).toContain('new_password');
   expect(source).toContain('logoutApp()');
+  expect(source).toContain("'/apiopen/auth/password-reset/request'");
+  expect(source).toContain('profile?.has_local_password === false');
   expect(source).not.toContain('target_admin_id');
 });
 
