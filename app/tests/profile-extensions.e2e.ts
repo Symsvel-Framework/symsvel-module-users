@@ -37,12 +37,23 @@ for (const enabled of [false, true]) {
     await expect(link).toHaveAttribute('aria-current', 'page');
     await expect(panel).toBeVisible();
     await panel.getByLabel('Sender name').fill('Unsaved shop');
-    page.once('dialog', dialog => dialog.dismiss());
+    // A client-side navigation can dispatch its confirm after locator.click()
+    // resolves. Keep one handler and wait until each dialog is actually handled.
+    const handled: string[] = [];
+    let accept = false;
+    page.on('dialog', async dialog => {
+      const type = dialog.type();
+      if (accept && handled.length === 1) await dialog.accept();
+      else await dialog.dismiss();
+      handled.push(type);
+    });
     await page.getByRole('link', { name: 'Security', exact: true }).click();
+    await expect.poll(() => [...handled]).toEqual(['confirm']);
     await expect(page).toHaveURL(/\/profile\?tab=mails$/);
     await expect(panel.getByLabel('Sender name')).toHaveValue('Unsaved shop');
-    page.once('dialog', dialog => dialog.accept());
+    accept = true;
     await page.getByRole('link', { name: 'Security', exact: true }).click();
+    await expect.poll(() => [...handled]).toEqual(['confirm', 'confirm']);
     await expect(page).toHaveURL(/\/profile\?tab=security$/);
     await expect(page.locator('[data-profile-password]')).toBeVisible();
     await expect(panel).toHaveCount(0);
