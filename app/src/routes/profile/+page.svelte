@@ -2,7 +2,7 @@
   import { getProjectBrand } from '../../../../branding';
   const brandName = getProjectBrand();
   import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { beforeNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import type { Component } from 'svelte';
@@ -15,6 +15,8 @@
   import {
     appProfileCopy, type AppSelfProfile, type AppSelfProfileResponse, type ProfileLanguage
   } from '../../profile';
+
+  import { availableProfileTabs, type ProfileTabExtension, type ProfileTabInstance } from '../../profile-tabs';
 
   let profile = $state<AppSelfProfile | null>(null);
   let languages = $state<ProfileLanguage[]>([]);
@@ -47,7 +49,26 @@
   const securityOutlets = Object.entries(import.meta.glob<Component<{ language: string }>>(
     '../../../*/ProfileSecurity.svelte', { eager: true, import: 'default' }
   ));
-  const tab = $derived(page.url.searchParams.get('tab') === 'security' ? 'security' : page.url.searchParams.get('tab') === 'consents' && ConsentOutlet ? 'consents' : 'details');
+  // Optional tabs are owned and authorized by their respective modules.
+  const tabExtensions = Object.values(import.meta.glob<ProfileTabExtension>(
+    '../../../*/ProfileTab.ts', { eager: true, import: 'default' }
+  ));
+  let availableTabs = $state<ProfileTabExtension[]>([]);
+  let extensionInstance = $state<ProfileTabInstance>();
+  const requestedTab = $derived(page.url.searchParams.get('tab'));
+  const activeExtension = $derived(availableTabs.find(item => item.id === requestedTab));
+  const Extension = $derived(activeExtension?.component);
+  const tab = $derived(requestedTab === 'security' ? 'security'
+    : requestedTab === 'consents' && ConsentOutlet ? 'consents'
+    : activeExtension?.id ?? 'details');
+
+  beforeNavigate(navigation => {
+    // External/document unload is handled by the mounted extension itself.
+    if (!activeExtension || navigation.willUnload || !extensionInstance) return;
+    if (navigation.to?.url.pathname === page.url.pathname
+      && navigation.to.url.searchParams.get('tab') === activeExtension.id) return;
+    if (!extensionInstance.canLeave()) navigation.cancel();
+  });
   const profilePath = resolve('/profile' as Path);
 
   function explain(cause: unknown): string {
@@ -63,6 +84,7 @@
     try {
       const account = await appApi<AppSelfProfileResponse>('/api/users/profile');
       profile = account.data;
+      availableTabs = await availableProfileTabs(tabExtensions);
       try {
         const choices = await api<{ data: ProfileLanguage[] }>('/apiopen/languages', { public: true });
         languages = Array.isArray(choices.data) ? choices.data : [];
@@ -193,6 +215,9 @@
       <a href={profilePath} aria-current={tab === 'details' ? 'page' : undefined}>{t.detailsTab}</a>
       <a href={resolve('/profile?tab=security' as Path)} aria-current={tab === 'security' ? 'page' : undefined}>{t.securityTab}</a>
       {#if ConsentOutlet}<a href={resolve('/profile?tab=consents' as Path)} aria-current={tab === 'consents' ? 'page' : undefined}>{t.consentsTab}</a>{/if}
+      {#each availableTabs as extension (extension.id)}
+        <a href={resolve(('/profile?tab=' + encodeURIComponent(extension.id)) as Path)} aria-current={tab === extension.id ? 'page' : undefined}>{extension.title(locale)}</a>
+      {/each}
     </nav>
     <div class="profile-grid">
       {#if tab === 'details'}
@@ -282,6 +307,12 @@
           <SecurityOutlet language={locale} />
         </section>
       {/each}
+      {:else if activeExtension && Extension}
+      {#key activeExtension.id}
+        <section class="profile-card" data-profile-extension={activeExtension.id}>
+          <Extension bind:this={extensionInstance} language={locale} />
+        </section>
+      {/key}
       {:else if ConsentOutlet}
       <section class="profile-card" data-profile-consents>
         <ConsentOutlet profile scope="app" language={locale} />

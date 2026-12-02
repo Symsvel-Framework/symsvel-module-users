@@ -1,7 +1,7 @@
 name: QA
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, feat/profile-tab-extensions]
   pull_request:
     branches: [dev, main]
     types: [opened, synchronize, reopened]
@@ -129,6 +129,24 @@ jobs:
           npm run check
           npm run lint
           npx playwright test src/routes/profile-consents.e2e.ts
+      - name: Checkout qualified Mails profile extension
+        uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-mails
+          ref: 6ee4c66e4c733e0e254d485dfda5c19ea95ac0c2
+          path: mails
+          persist-credentials: false
+      - name: Assemble Mails and qualify real profile navigation
+        working-directory: assembled-app
+        run: |
+          mkdir -p src/lib/modules/mails src/lib/translations/mails
+          cp ../mails/app/src/lib/modules/mails/*.ts ../mails/app/src/lib/modules/mails/*.svelte src/lib/modules/mails/
+          cp ../mails/app/src/lib/translations/*.ts src/lib/translations/mails/
+          cp ../app/tests/profile-extensions.e2e.ts src/routes/
+          npm run format
+          npm run check
+          npm run lint
+          npx playwright test src/routes/profile-extensions.e2e.ts
   bo-integration:
     runs-on: ubuntu-24.04
     steps:
