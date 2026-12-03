@@ -19,7 +19,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, sodium, intl
+          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, sodium, intl, fileinfo
           coverage: none
           tools: composer:v2
       - name: Verify PHP 8.4
@@ -34,7 +34,7 @@ jobs:
             echo "::error::SYMSVEL_READ_TOKEN is missing. A read-only token for private SymSvel repositories is required."
             exit 1
           fi
-          for repository in symsvel-module-auth symsvel-module-mails symsvel-module-settings symsvel-module-languages; do
+          for repository in symsvel-module-auth symsvel-module-mails symsvel-module-settings symsvel-module-languages symsvel-module-documents; do
             if ! curl --fail --silent --show-error --output /dev/null \
                 --header "Authorization: Bearer $SYMSVEL_READ_TOKEN" \
                 --header "Accept: application/vnd.github+json" \
@@ -52,6 +52,7 @@ jobs:
           composer show symsvel-framework/module-mails
           composer show symsvel-framework/module-settings
           composer show symsvel-framework/module-languages
+          composer show symsvel-framework/module-documents
           php -r 'require "vendor/autoload.php"; if (!interface_exists("SymSvel\\Module\\Auth\\Identity\\PasswordResetIdentity")) { fwrite(STDERR, "Auth PasswordResetIdentity missing from installed dependency\\n"); exit(1); }'
       - run: composer qa
 
@@ -72,6 +73,18 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: assembled-app/package-lock.json
+      - name: Checkout native Documents for App
+        uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-documents
+          ref: dev
+          path: documents-app
+          persist-credentials: false
+      - name: Assemble native Documents App components
+        run: |
+          mkdir -p assembled-app/src/lib/modules/documents assembled-app/src/lib/translations/documents
+          cp documents-app/app/src/lib/modules/documents/* assembled-app/src/lib/modules/documents/
+          cp documents-app/app/src/lib/translations/*.ts assembled-app/src/lib/translations/documents/
       - name: Assemble Users routes like Tooling
         run: |
           mkdir -p assembled-app/src/lib/modules/users/routes/register
@@ -164,6 +177,18 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: assembled-bo/package-lock.json
+      - name: Checkout native Documents for BO
+        uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-documents
+          ref: dev
+          path: documents-bo
+          persist-credentials: false
+      - name: Assemble native Documents BO components
+        run: |
+          mkdir -p assembled-bo/src/lib/modules/documents assembled-bo/src/lib/translations/documents
+          cp documents-bo/bo/src/lib/modules/documents/* assembled-bo/src/lib/modules/documents/
+          cp documents-bo/bo/src/lib/translations/*.ts assembled-bo/src/lib/translations/documents/
       - name: Assemble Users BO route like Tooling
         run: |
           mkdir -p assembled-bo/src/lib/modules/users/routes/users

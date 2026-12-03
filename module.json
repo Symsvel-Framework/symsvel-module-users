@@ -3,7 +3,8 @@
     "name": "Users",
     "dependencies": {
         "acls": "*",
-        "languages": "*"
+        "languages": "*",
+        "documents": "*"
     },
     "tables": [
         "symsvel_users"

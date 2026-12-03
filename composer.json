@@ -13,7 +13,8 @@
         "symsvel-framework/module-settings": "dev-dev",
         "doctrine/migrations": "^3.9",
         "symsvel-framework/module-acls": "^1.0",
-        "symsvel-framework/module-languages": "^1.0"
+        "symsvel-framework/module-languages": "^1.0",
+        "symsvel-framework/module-documents": "dev-dev"
     },
     "autoload": {
         "psr-4": {
@@ -45,6 +46,10 @@
         }
     },
     "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/Symsvel-Framework/symsvel-module-documents.git"
+        },
         {
             "type": "vcs",
             "url": "https://github.com/Symsvel-Framework/symsvel-module-gdpr.git"
