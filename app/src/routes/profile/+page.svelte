@@ -13,6 +13,7 @@
   import DocumentUploader from '../../../documents/DocumentUploader.svelte';
   import DocumentViewer from '../../../documents/DocumentViewer.svelte';
   import type { DocumentItem } from '../../../documents/types';
+  import { invalidateAccountAvatar } from '../../avatar';
   import { uiLanguage } from '../../../../api/locales';
   import { passwordStrength } from '../../../../password/strength';
   import PasswordFeedback from '../../../../password/PasswordFeedback.svelte';
@@ -123,12 +124,13 @@
     return t.avatarFailure;
   }
 
-  async function loadAvatar(): Promise<void> {
+  async function loadAvatar(refreshTopbar = false): Promise<void> {
     avatarLoading = true;
     avatarError = '';
     try {
       const result = await appApi<{ data: DocumentItem | null }>(avatarPath, { skipLocales: true });
       avatar = result.data;
+      if (refreshTopbar) invalidateAccountAvatar();
     } catch (cause) {
       avatarError = avatarFailure(cause);
     } finally {
@@ -149,6 +151,7 @@
         headers: { 'Accept-Language': locale.toLowerCase().startsWith('fr') ? 'fr' : 'en' }
       });
       avatar = result.data;
+      invalidateAccountAvatar();
     } catch (cause) {
       avatarError = avatarFailure(cause);
       throw cause;
@@ -165,6 +168,7 @@
     try {
       await appApi<{ data: null }>(avatarPath, { method: 'DELETE', skipLocales: true });
       avatar = null;
+      invalidateAccountAvatar();
       avatarNotice = t.avatarRemoved;
     } catch (cause) {
       avatarError = avatarFailure(cause);
@@ -322,7 +326,7 @@
           <DocumentUploader language={locale} maxBytes={avatarMaxBytes} accept="image/jpeg,image/png,image/webp" disabled={avatarBusy} onUpload={uploadAvatar} />
           {#if avatarError}
             <p class="alert" role="alert">{avatarError}</p>
-            <button type="button" disabled={avatarBusy} onclick={loadAvatar}>{t.avatarReload}</button>
+            <button type="button" disabled={avatarBusy} onclick={() => loadAvatar(true)}>{t.avatarReload}</button>
           {/if}
           {#if avatarNotice}<p class="success" role="status">{avatarNotice}</p>{/if}
         {/if}

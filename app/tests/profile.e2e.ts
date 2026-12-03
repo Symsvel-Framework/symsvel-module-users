@@ -71,6 +71,7 @@ for (const multiple of [false, true]) {
 test('external account sets first password through native recovery without the current password or logout', async ({ page }) => {
   let resetRequests = 0;
   let logoutRequests = 0;
+  await page.route('**/api/users/profile/avatar', route => route.fulfill({ json: { data: null } }));
   await page.route('**/apiopen/auth/browser/refresh?*', route => route.fulfill({ json: tokens }));
   await page.route('**/api/auth/me?*', route => route.fulfill({ json: { id: 8, context: 'app' } }));
   await page.route('**/api/users/profile?*', route => route.fulfill({
@@ -134,19 +135,25 @@ test('private profile photo uses native Documents upload, blob preview, replacem
 
   await page.goto('/profile');
   const panel = page.locator('[data-profile-avatar]');
+  const topbar = page.locator('[data-account-avatar]');
   await expect(panel).toContainText('No profile photo.');
+  await expect(topbar.locator('svg')).toBeVisible();
   for (const index of [1, 2]) {
     await panel.locator('input[type=file]').setInputFiles({ name: 'avatar-' + index + '.png', mimeType: 'image/png', buffer: png });
     await panel.getByRole('button', { name: 'Upload', exact: true }).click();
     await expect(panel.locator('img')).toHaveAttribute('src', /^blob:/);
     await expect(panel.locator('img')).toHaveAttribute('alt', 'avatar-' + index + '.png');
+    await expect(topbar.locator('img')).toHaveAttribute('src', /^blob:/);
   }
   expect(uploads).toBe(2);
-  expect(previews).toBe(2);
+  expect(previews).toBeGreaterThanOrEqual(4);
   await panel.getByRole('button', { name: 'Remove photo' }).click();
   await expect(panel.locator('img')).toHaveCount(0);
   await expect(panel).toContainText('Profile photo removed.');
+  await expect(topbar.locator('img')).toHaveCount(0);
+  await expect(topbar.locator('svg')).toBeVisible();
   expect(deletes).toBe(1);
   await page.reload();
   await expect(panel).toContainText('No profile photo.');
+  await expect(topbar.locator('svg')).toBeVisible();
 });

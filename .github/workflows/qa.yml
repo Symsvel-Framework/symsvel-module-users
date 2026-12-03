@@ -89,7 +89,7 @@ jobs:
         run: |
           mkdir -p assembled-app/src/lib/modules/users/routes/register
           mkdir -p assembled-app/src/routes/register
-          cp app/src/lib/modules/users/*.ts assembled-app/src/lib/modules/users/
+          cp app/src/lib/modules/users/*.ts app/src/lib/modules/users/*.svelte assembled-app/src/lib/modules/users/
           mkdir -p assembled-app/src/lib/translations/users
           cp app/src/lib/translations/*.ts assembled-app/src/lib/translations/users/
           cp app/src/routes/register/+page.svelte assembled-app/src/lib/modules/users/routes/register/+page.svelte
