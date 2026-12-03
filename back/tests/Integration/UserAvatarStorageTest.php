@@ -52,6 +52,10 @@ use SymSvel\Module\Documents\Storage\StorageSpace;
 use SymSvel\Module\Documents\Storage\StorageUrlResolver;
 use SymSvel\Module\Users\Service\UserAvatarStorage;
 use SymSvel\Module\Users\Service\UserAvatarRelations;
+use SymSvel\Module\Users\Recovery\UserAvatarRecovery;
+use SymSvel\Module\Documents\Document;
+use SymSvel\Module\Documents\Recovery\DocumentRecovery;
+use SymSvel\Module\Documents\Recovery\RecoveryStatus;
 use DoctrineMigrations\Version20261203160000;
 
 final class UserAvatarStorageTest extends TestCase
@@ -496,6 +500,148 @@ final class UserAvatarStorageTest extends TestCase
         $this->relations->attach($owner, $operation, $document);
 
         return $document;
+    }
+
+    public function testRecoveryAbandonsReadyAndPendingUploadsWithoutReplacingCurrentAvatar(): void
+    {
+        $old = $this->attachAvatar(12);
+        $other = $this->attachAvatar(34);
+        $recovery = $this->avatarRecovery();
+
+        $operation = $this->relations->beginUpload(12);
+        $unattached = $this->avatars->upload(12, $operation, $this->file($this->png(), 'interrupted.png'));
+        self::assertSame([$operation], $recovery->operationIds());
+        self::assertSame([
+            'user_id' => 12, 'phase' => 'creating', 'document_id' => $unattached->id,
+            'document_phase' => 'ready', 'status' => RecoveryStatus::VERIFIED,
+        ], $recovery->inspect($operation));
+        $recovery->abandon($operation);
+        self::assertNull($this->documents->find($unattached->id));
+        self::assertFalse($this->disk->exists(StorageSpace::PRIVATE, $unattached->storageKey));
+        self::assertSame($old->id, $this->relations->current(12)?->id);
+
+        $operation = $this->relations->beginUpload(12);
+        $pending = $this->pendingAvatar(12, $operation, true);
+        self::assertSame('pending', $recovery->inspect($operation)['document_phase']);
+        self::assertSame(RecoveryStatus::VERIFIED, $recovery->inspect($operation)['status']);
+        $recovery->abandon($operation);
+        self::assertNull((new DocumentRepository($this->db))->findPending($pending->id));
+        self::assertNull($this->documents->find($pending->id));
+        self::assertFalse($this->disk->exists(StorageSpace::PRIVATE, $pending->storageKey));
+        self::assertSame($old->id, $this->relations->current(12)?->id);
+        self::assertSame($other->id, $this->relations->current(34)?->id);
+        self::assertSame([], $recovery->operationIds());
+    }
+
+    public function testRecoveryRequiresExplicitAbsenceAndPreservesMismatchingBytes(): void
+    {
+        $recovery = $this->avatarRecovery();
+        $operation = $this->relations->beginUpload(12);
+        self::assertSame(RecoveryStatus::NOT_FOUND, $recovery->inspect($operation)['status']);
+        $this->assertRecoveryRefused(fn () => $recovery->abandon($operation), 'documents.recovery.absence_not_confirmed');
+        $recovery->abandon($operation, true);
+
+        $operation = $this->relations->beginUpload(12);
+        $pending = $this->pendingAvatar(12, $operation, false);
+        self::assertSame(RecoveryStatus::NOT_VISIBLE, $recovery->inspect($operation)['status']);
+        $this->assertRecoveryRefused(fn () => $recovery->abandon($operation), 'documents.recovery.absence_not_confirmed');
+        $recovery->abandon($operation, true);
+        self::assertNull((new DocumentRepository($this->db))->findPending($pending->id));
+
+        $operation = $this->relations->beginUpload(12);
+        $pending = $this->pendingAvatar(12, $operation, true);
+        file_put_contents($this->root.'/private/'.$pending->storageKey, str_repeat('x', $pending->size));
+        self::assertSame(RecoveryStatus::MISMATCH, $recovery->inspect($operation)['status']);
+        $this->assertRecoveryRefused(fn () => $recovery->abandon($operation, true), 'users.avatar.recovery_conflict');
+        self::assertNotNull((new DocumentRepository($this->db))->findPending($pending->id));
+        self::assertTrue($this->disk->exists(StorageSpace::PRIVATE, $pending->storageKey));
+        self::assertSame([$operation], $recovery->operationIds());
+    }
+
+    public function testRecoveryUsesDetachedIdNotReplacementFolderAndResumesDeletion(): void
+    {
+        $old = $this->attachAvatar(12);
+        $operation = $this->relations->beginUpload(12);
+        $replacement = $this->avatars->upload(12, $operation, $this->file($this->png(), 'replacement.png'));
+        self::assertSame($operation, $this->relations->attach(12, $operation, $replacement));
+        $recovery = $this->avatarRecovery();
+        self::assertSame($old->id, $recovery->inspect($operation)['document_id']);
+        $this->assertRecoveryRefused(fn () => $recovery->abandon($operation), 'users.avatar.recovery_conflict');
+
+        // Interrupted native deletion, after its DB transaction.
+        (new DocumentRepository($this->db))->requestDeletion($old->id);
+        self::assertSame('deletion', $recovery->inspect($operation)['document_phase']);
+        self::assertSame(RecoveryStatus::PRESENT, $recovery->inspect($operation)['status']);
+        $recovery->cleanup($operation);
+        self::assertFalse($this->disk->exists(StorageSpace::PRIVATE, $old->storageKey));
+        self::assertSame($replacement->id, $this->relations->current(12)?->id);
+        self::assertSame([], $recovery->operationIds());
+
+        $operation = $this->relations->detach(12);
+        self::assertNotNull($operation);
+        (new DocumentRepository($this->db))->requestDeletion($replacement->id);
+        self::assertTrue($this->disk->delete(StorageSpace::PRIVATE, $replacement->storageKey));
+        $this->assertRecoveryRefused(fn () => $recovery->cleanup($operation), 'documents.recovery.absence_not_confirmed');
+        $recovery->cleanup($operation, true);
+        self::assertSame([], $recovery->operationIds());
+        self::assertNull((new DocumentRepository($this->db))->findDeletion($replacement->id));
+    }
+
+    public function testRecoveryRefusesAttachedDocumentEvenWithCorruptCleanupIntent(): void
+    {
+        $document = $this->attachAvatar(12);
+        $operation = str_repeat('f', 32);
+        $this->db->insert('symsvel_user_avatar_operations', [
+            'id' => $operation, 'user_id' => 12, 'phase' => 'cleanup',
+            'document_id' => $document->id, 'created_at' => '2026-12-03 15:00:00',
+        ]);
+        $recovery = $this->avatarRecovery();
+        $this->assertRecoveryRefused(fn () => $recovery->cleanup($operation, true), 'users.avatar.recovery_conflict');
+        self::assertSame($document->id, $this->relations->current(12)?->id);
+        self::assertTrue($this->disk->exists(StorageSpace::PRIVATE, $document->storageKey));
+        self::assertSame([$operation], $recovery->operationIds());
+    }
+
+    private function avatarRecovery(): UserAvatarRecovery
+    {
+        return new UserAvatarRecovery(
+            $this->db, $this->documents,
+            new DocumentRecovery(new DocumentRepository($this->db), $this->disk),
+            $this->relations,
+        );
+    }
+
+    private function pendingAvatar(int $owner, string $operation, bool $write): Document
+    {
+        $id = bin2hex(random_bytes(16));
+        $bytes = $this->png();
+        $document = new Document(
+            $id, 'pending.png', 'users/'.$owner.'/avatars/'.$operation.'/'.$id.'.png',
+            'image/png', strlen($bytes), hash('sha256', $bytes), DocumentVisibility::PRIVATE, new \DateTimeImmutable(),
+        );
+        (new DocumentRepository($this->db))->reserve($document);
+        if ($write) {
+            $stream = fopen('php://temp', 'w+b');
+            fwrite($stream, $bytes);
+            rewind($stream);
+            try {
+                $this->disk->write(StorageSpace::PRIVATE, $document->storageKey, $stream);
+            } finally {
+                fclose($stream);
+            }
+        }
+
+        return $document;
+    }
+
+    private function assertRecoveryRefused(callable $action, string $key): void
+    {
+        try {
+            $action();
+            self::fail('Unsafe recovery must be refused.');
+        } catch (\DomainException $error) {
+            self::assertSame($key, $error->getMessage());
+        }
     }
 
     private function png(): string
