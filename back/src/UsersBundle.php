@@ -14,6 +14,8 @@ use SymSvel\Module\Users\Controller\UserRegistrationController;
 use SymSvel\Module\Users\Controller\BoUsersController;
 use SymSvel\Module\Users\Controller\UserProfileController;
 use SymSvel\Module\Users\Service\UserAdministration;
+use SymSvel\Module\Users\Service\UserAvatarStorage;
+use SymSvel\Module\Users\Service\UserAvatarRelations;
 use SymSvel\Module\Users\Service\InactiveUsers;
 use SymSvel\Module\Users\Service\UserAnonymization;
 use SymSvel\Module\Users\Gdpr\UserRetentionOwner;
@@ -43,6 +45,8 @@ final class UsersBundle extends AbstractBundle
             ->setAutowired(true)
             ->setArgument('$connection', new Reference('doctrine.dbal.default_connection'));
         $builder->register(UserAdministration::class, UserAdministration::class)->setAutowired(true);
+        $builder->register(UserAvatarStorage::class)->setAutowired(true);
+        $builder->register(UserAvatarRelations::class)->setAutowired(true);
         $builder->register(InactiveUsers::class)->setAutowired(true);
         $builder->register(UserAnonymization::class)->setAutowired(true);
         if (interface_exists(AccountRetentionOwner::class)) {
