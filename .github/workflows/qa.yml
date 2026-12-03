@@ -133,7 +133,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Symsvel-Framework/symsvel-module-mails
-          ref: 6ee4c66e4c733e0e254d485dfda5c19ea95ac0c2
+          ref: dev
           path: mails
           persist-credentials: false
       - name: Assemble Mails and qualify real profile navigation
