@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\Users\Service;
 
 use Doctrine\DBAL\Connection;
+use Psr\Log\LoggerInterface;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Types\Types;
 use SymSvel\Module\Documents\Document;
@@ -190,6 +191,39 @@ final readonly class UserAvatarRelations
         $this->db->delete(self::OPERATIONS, ['id' => $operation, 'phase' => 'cleanup', 'document_id' => $document]);
     }
 
+    /**
+     * After an account transaction commits, retry all its detached avatars,
+     * including cleanup intents left by older replacements. Failures must
+     * remain visible to maintenance, not turn a committed account mutation
+     * into a misleading rollback or block cleanup of independent documents.
+     */
+    public function cleanupOwner(int $userId, LoggerInterface $logger): void
+    {
+        $this->assertIndependent();
+        try {
+            $operations = $this->db->fetchFirstColumn(
+                'SELECT id FROM '.self::OPERATIONS.' WHERE user_id = ? AND phase = ? ORDER BY id',
+                [$userId, 'cleanup'],
+            );
+        } catch (\Exception $error) {
+            $logger->error('Avatar cleanup inventory unavailable after account treatment.', [
+                'user_id' => $userId, 'exception_type' => $error::class,
+            ]);
+            return;
+        }
+
+        foreach ($operations as $operation) {
+            try {
+                $this->cleanup((string) $operation);
+            } catch (\Exception $error) {
+                // No original filename, storage path or personal data in logs.
+                $logger->error('Avatar cleanup deferred after account treatment.', [
+                    'operation' => (string) $operation, 'exception_type' => $error::class,
+                ]);
+            }
+        }
+    }
+
     private function assertIndependent(): void
     {
         if (!$this->db->isAutoCommit() || $this->db->isTransactionActive()) {
@@ -219,7 +253,7 @@ final readonly class UserAvatarRelations
         if ($this->db->fetchOne(
             'SELECT id FROM '.self::OPERATIONS.' WHERE user_id = ? AND phase = ?', [$userId, 'creating'],
         ) !== false) {
-            throw new \DomainException('Avatar creation already in progress.');
+            throw new UserAvatarBusy('Avatar creation already in progress.');
         }
     }
 

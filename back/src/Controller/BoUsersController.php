@@ -13,6 +13,7 @@ use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Auth\Identity\EmailVerificationDispatch;
 use SymSvel\Module\Auth\Identity\AppInvitationDispatch;
 use SymSvel\Module\Users\Service\UserAdministration;
+use SymSvel\Module\Users\Service\UserAvatarBusy;
 use SymSvel\Module\Users\Entity\User;
 use SymSvel\Module\Languages\Service\LanguageCatalog;
 
@@ -148,6 +149,8 @@ final readonly class BoUsersController
         }
         try {
             $this->users->delete($id);
+        } catch (UserAvatarBusy) {
+            return self::error(409);
         } catch (\DomainException) {
             return self::error(404);
         }

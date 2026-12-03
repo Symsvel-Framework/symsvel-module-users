@@ -33,6 +33,16 @@ use DoctrineMigrations\Version20261202120000;
 use DoctrineMigrations\Version20261202140000;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Psr\Log\LoggerInterface;
+use SymSvel\Module\Auth\Schema\AppInvitationSchema;
+use SymSvel\Module\Auth\Schema\EmailVerificationSchema;
+use SymSvel\Module\Auth\Schema\PasswordResetSchema;
+use SymSvel\Module\Auth\Schema\ProfileEmailChangeSchema;
+use SymSvel\Module\Auth\Token\AppPrincipalSecurityData;
+use SymSvel\Module\Auth\Token\TokenSessionRevoker;
+use SymSvel\Module\Users\Service\UserAdministration;
+use SymSvel\Module\Users\Service\UserAnonymization;
+use SymSvel\Module\Users\Service\UserAvatarBusy;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use SymSvel\Module\Documents\DocumentService;
 use SymSvel\Module\Documents\DocumentVisibility;
@@ -70,6 +80,10 @@ final class UserAvatarStorageTest extends TestCase
             (new $class($this->db, new NullLogger()))->up($schema);
         }
         AuthTokenSchema::apply($schema);
+        AppInvitationSchema::apply($schema);
+        EmailVerificationSchema::apply($schema);
+        PasswordResetSchema::apply($schema);
+        ProfileEmailChangeSchema::apply($schema);
         (new Version20261202120000($this->db, new NullLogger()))->up($schema);
         (new Version20261202140000($this->db, new NullLogger()))->up($schema);
         foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) {
@@ -396,6 +410,92 @@ final class UserAvatarStorageTest extends TestCase
         self::assertSame($first->id, $this->relations->current(12)?->id);
         self::assertNull($this->documents->find($unattached->id));
         self::assertTrue($this->disk->exists(StorageSpace::PRIVATE, $first->storageKey));
+    }
+
+    public function testActualBoAccountDeletionDetachesAndCleansOnlyItsOwnAvatar(): void
+    {
+        $first = $this->attachAvatar(12);
+        $other = $this->attachAvatar(34);
+        $admin = new UserAdministration(
+            $this->db, new TokenSessionRevoker(new DbalTokenStore($this->db)), $this->relations, new NullLogger(),
+        );
+
+        $admin->delete(12);
+        self::assertFalse($this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = 12'));
+        self::assertNull($this->documents->find($first->id));
+        self::assertFalse($this->disk->exists(StorageSpace::PRIVATE, $first->storageKey));
+        self::assertSame($other->id, $this->relations->current(34)?->id);
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_user_avatar_operations'));
+    }
+
+    public function testActualGdprAnonymizationAndDeletionCleanAvatarsAfterAuthorization(): void
+    {
+        $first = $this->attachAvatar(12);
+        $other = $this->attachAvatar(34);
+        $owner = new UserAnonymization(
+            $this->db, new TokenSessionRevoker(new DbalTokenStore($this->db)),
+            new AppPrincipalSecurityData($this->db), $this->relations, new NullLogger(),
+        );
+        $activity = new \DateTimeImmutable('2026-12-01 10:00:00 UTC');
+        $now = new \DateTimeImmutable('2027-12-03 10:00:00 UTC');
+        try {
+            $owner->anonymize(12, '12@example.test', $activity, $now, static fn () => false);
+            self::fail('Unauthorized retention treatment must roll back.');
+        } catch (\DomainException) {
+            self::assertSame($first->id, $this->relations->current(12)?->id);
+            self::assertTrue($this->disk->exists(StorageSpace::PRIVATE, $first->storageKey));
+            self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_user_avatar_operations'));
+        }
+
+        self::assertTrue($owner->anonymize(12, '12@example.test', $activity, $now, static fn () => true));
+        self::assertNotNull($this->db->fetchOne('SELECT anonymized_at FROM symsvel_users WHERE id = 12'));
+        self::assertNull($this->relations->current(12));
+        self::assertNull($this->documents->find($first->id));
+        self::assertFalse($this->disk->exists(StorageSpace::PRIVATE, $first->storageKey));
+        self::assertSame($other->id, $this->relations->current(34)?->id);
+
+        self::assertTrue($owner->deleteInactive(34, '34@example.test', $activity, $now, static fn () => true));
+        self::assertFalse($this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = 34'));
+        self::assertNull($this->documents->find($other->id));
+        self::assertFalse($this->disk->exists(StorageSpace::PRIVATE, $other->storageKey));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_user_avatar_operations'));
+    }
+
+    public function testAccountMutationRefusesInFlightAvatarAndRetainsFailureEvidence(): void
+    {
+        $first = $this->attachAvatar(12);
+        $operation = $this->relations->beginUpload(12);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('error')
+            ->with('Avatar cleanup deferred after account treatment.', self::callback(static fn (array $context): bool =>
+                isset($context['operation'], $context['exception_type']) && count($context) === 2));
+        $admin = new UserAdministration(
+            $this->db, new TokenSessionRevoker(new DbalTokenStore($this->db)), $this->relations, $logger,
+        );
+        try {
+            $admin->delete(12);
+            self::fail('Account deletion must not overtake an unfinished upload.');
+        } catch (UserAvatarBusy) {
+            self::assertSame($first->id, $this->relations->current(12)?->id);
+            self::assertSame('12@example.test', $this->db->fetchOne('SELECT email FROM symsvel_users WHERE id = 12'));
+        }
+        $this->relations->cancelUnstartedUpload(12, $operation);
+        self::assertTrue($this->disk->delete(StorageSpace::PRIVATE, $first->storageKey));
+
+        // Account deletion commits even though physical cleanup is ambiguous.
+        $admin->delete(12);
+        self::assertFalse($this->db->fetchOne('SELECT id FROM symsvel_users WHERE id = 12'));
+        self::assertSame($first->id, $this->db->fetchOne('SELECT document_id FROM symsvel_user_avatar_operations WHERE user_id = 12'));
+        self::assertSame($first->id, $this->db->fetchOne('SELECT id FROM symsvel_document_deletions WHERE id = ?', [$first->id]));
+    }
+
+    private function attachAvatar(int $owner): \SymSvel\Module\Documents\Document
+    {
+        $operation = $this->relations->beginUpload($owner);
+        $document = $this->avatars->upload($owner, $operation, $this->file($this->png(), 'avatar.png'));
+        $this->relations->attach($owner, $operation, $document);
+
+        return $document;
     }
 
     private function png(): string

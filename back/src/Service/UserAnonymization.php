@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\Users\Service;
 
 use Doctrine\DBAL\Connection;
+use Psr\Log\LoggerInterface;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use SymSvel\Module\Auth\Token\TokenSessionRevoker;
@@ -14,8 +15,13 @@ use SymSvel\Module\Auth\Token\TokenSubject;
 /** Internal identity-owner operation; never expose directly as a controller or cron. */
 final readonly class UserAnonymization
 {
-    public function __construct(private Connection $db, private TokenSessionRevoker $sessions, private AppPrincipalSecurityData $security)
-    {
+    public function __construct(
+        private Connection $db,
+        private TokenSessionRevoker $sessions,
+        private AppPrincipalSecurityData $security,
+        private UserAvatarRelations $avatars,
+        private LoggerInterface $logger,
+    ) {
     }
 
     /**
@@ -43,7 +49,7 @@ final readonly class UserAnonymization
         $stamp = $now->setTimezone($utc)->format('Y-m-d H:i:s');
         $subject = new TokenSubject('app', $id);
 
-        return $this->sessions->revokeWith($subject, $now, function () use ($id, $expectedEmail, $expectedActivity, $now, $stamp, $utc, $authorize, $delete): bool {
+        $treated = $this->sessions->revokeWith($subject, $now, function () use ($id, $expectedEmail, $expectedActivity, $now, $stamp, $utc, $authorize, $delete): bool {
             $sql = 'SELECT email, created_at, last_login, anonymized_at FROM symsvel_users WHERE id = ?';
             if ($this->db->getDatabasePlatform() instanceof SQLitePlatform) {
                 $this->db->executeStatement('UPDATE symsvel_users SET id = id WHERE id = ?', [$id]);
@@ -63,6 +69,9 @@ final readonly class UserAnonymization
             if ($authorize() !== true) {
                 throw new \DomainException('Account treatment not authorized by the retention coordinator.');
             }
+            // Detachment and its durable cleanup intent share the account and
+            // contributor transaction. No filesystem operation occurs here.
+            $this->avatars->detachInTransaction($id);
             if (!$delete) {
                 // Random suffix prevents a reserved placeholder collision with legacy accounts.
                 $email = 'anonymous-'.$id.'-'.bin2hex(random_bytes(16)).'@example.invalid';
@@ -83,5 +92,10 @@ final readonly class UserAnonymization
 
             return true;
         });
+        // The account treatment is committed; a storage failure cannot roll it
+        // back. The durable Users and Documents intents remain for maintenance.
+        $this->avatars->cleanupOwner($id, $this->logger);
+
+        return $treated;
     }
 }

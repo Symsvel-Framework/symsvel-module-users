@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace SymSvel\Module\Users\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
+use Composer\InstalledVersions;
+use Psr\Log\NullLogger;
+use SymSvel\Module\Documents\DocumentService;
+use SymSvel\Module\Documents\Persistence\DocumentRepository;
+use SymSvel\Module\Documents\Storage\StorageOperatorInterface;
+use SymSvel\Module\Documents\Storage\StorageUrlResolver;
+use SymSvel\Module\Users\Service\UserAvatarRelations;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
@@ -44,7 +51,36 @@ final class UserAdministrationTest extends TestCase
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) {
             $db->executeStatement($sql);
         }
-        return [new UserAdministration($db, new TokenSessionRevoker(new DbalTokenStore($db))), $db];
+        $manager = $db->createSchemaManager();
+        $before = $manager->introspectSchema();
+        $after = clone $before;
+        $documents = InstalledVersions::getInstallPath('symsvel-framework/module-documents');
+        self::assertNotNull($documents);
+        foreach ([
+            $documents.'/Migration/Version20261202120000.php' => \DoctrineMigrations\Version20261202120000::class,
+            $documents.'/Migration/Version20261202140000.php' => \DoctrineMigrations\Version20261202140000::class,
+            dirname(__DIR__, 3).'/Migration/Version20261203160000.php' => \DoctrineMigrations\Version20261203160000::class,
+        ] as $path => $class) {
+            require_once $path;
+            (new $class($db, new NullLogger()))->up($after);
+        }
+        foreach ($db->getDatabasePlatform()->getAlterSchemaSQL($manager->createComparator()->compareSchemas($before, $after)) as $sql) {
+            $db->executeStatement($sql);
+        }
+
+        return [new UserAdministration($db, new TokenSessionRevoker(new DbalTokenStore($db)), $this->avatarRelations($db), new NullLogger()), $db];
+    }
+
+    private function avatarRelations(Connection $db): UserAvatarRelations
+    {
+        $storage = $this->createMock(StorageOperatorInterface::class);
+        $storage->expects(self::never())->method('delete');
+
+        return new UserAvatarRelations($db, new DocumentService(
+            new DocumentRepository($db), $storage,
+            new StorageUrlResolver('', backendOrigin: 'https://api.example.test'),
+        ));
+
     }
 
     public function testCreateRequiresPendingMailboxAndArgon2id(): void
@@ -159,7 +195,7 @@ final class UserAdministrationTest extends TestCase
         $activity = new \DateTimeImmutable('2025-01-01T00:00:00Z');
         $now = new \DateTimeImmutable('2026-11-28T10:00:00Z');
         $id = $users->create('person@example.test', 'correct-password-123', $activity, 'fr');
-        $neutralizer = new UserAnonymization($db, new TokenSessionRevoker(new DbalTokenStore($db)), new AppPrincipalSecurityData($db));
+        $neutralizer = new UserAnonymization($db, new TokenSessionRevoker(new DbalTokenStore($db)), new AppPrincipalSecurityData($db), $this->avatarRelations($db), new NullLogger());
         try {
             $neutralizer->anonymize($id, 'person@example.test', $activity, $now, static fn () => false);
             self::fail('Unauthorized neutralization accepted.');
@@ -191,7 +227,7 @@ final class UserAdministrationTest extends TestCase
         $old = new \DateTimeImmutable('2025-01-01T00:00:00Z');
         $now = new \DateTimeImmutable('2026-11-28T10:00:00Z');
         $id = $users->invite('delete@example.test', $old);
-        $owner = new UserAnonymization($db, new TokenSessionRevoker(new DbalTokenStore($db)), new AppPrincipalSecurityData($db));
+        $owner = new UserAnonymization($db, new TokenSessionRevoker(new DbalTokenStore($db)), new AppPrincipalSecurityData($db), $this->avatarRelations($db), new NullLogger());
         $calls = 0;
         $approval = static function () use (&$calls): bool { ++$calls; return true; };
         $db->insert('symsvel_auth_refresh_tokens', [
@@ -235,7 +271,7 @@ final class UserAdministrationTest extends TestCase
         $id = $users->invite('retained@example.test', $old);
         $db->insert('retained_document', ['id' => 1, 'user_id' => $id]);
         $db->insert('removable_profile', ['user_id' => $id]);
-        $owner = new UserAnonymization($db, new TokenSessionRevoker(new DbalTokenStore($db)), new AppPrincipalSecurityData($db));
+        $owner = new UserAnonymization($db, new TokenSessionRevoker(new DbalTokenStore($db)), new AppPrincipalSecurityData($db), $this->avatarRelations($db), new NullLogger());
         try {
             $owner->deleteInactive($id, 'retained@example.test', $old, $now, static function () use ($db, $id): bool {
                 $db->delete('removable_profile', ['user_id' => $id]);
@@ -332,7 +368,7 @@ final class UserAdministrationTest extends TestCase
             }
         };
         $owner = new UserRetentionOwner(new InactiveUsers($db), new UserAnonymization(
-            $db, new TokenSessionRevoker(new DbalTokenStore($db)), new AppPrincipalSecurityData($db, [$contributor]),
+            $db, new TokenSessionRevoker(new DbalTokenStore($db)), new AppPrincipalSecurityData($db, [$contributor]), $this->avatarRelations($db), new NullLogger(),
         ));
         $candidates = $owner->batch(0, $owner->maximumId(), $now->modify('-12 months'), $now, 1);
         self::assertCount(1, $candidates);

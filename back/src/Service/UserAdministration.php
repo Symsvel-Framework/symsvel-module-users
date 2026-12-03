@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SymSvel\Module\Users\Service;
 
 use Doctrine\DBAL\Connection;
+use Psr\Log\LoggerInterface;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use SymSvel\Module\Auth\Token\TokenSessionRevoker;
 use SymSvel\Module\Auth\Token\TokenSubject;
@@ -16,6 +17,8 @@ final readonly class UserAdministration
     public function __construct(
         private Connection $connection,
         private TokenSessionRevoker $sessions,
+        private UserAvatarRelations $avatars,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -154,6 +157,7 @@ final readonly class UserAdministration
         $this->sessions->revokeWith(
             new TokenSubject('app', $id), new \DateTimeImmutable('now', new \DateTimeZone('UTC')),
             function () use ($id): void {
+                $this->avatars->detachInTransaction($id);
                 $this->connection->delete('symsvel_auth_email_verification_tokens', ['context' => 'app', 'principal_id' => $id]);
                 $this->connection->delete('symsvel_auth_password_reset_tokens', ['context' => 'app', 'principal_id' => $id]);
                 $this->connection->delete('symsvel_auth_app_invitations', ['principal_id' => $id]);
@@ -162,6 +166,7 @@ final readonly class UserAdministration
                 }
             },
         );
+        $this->avatars->cleanupOwner($id, $this->logger);
     }
 
     private static function email(string $value): string
