@@ -9,6 +9,10 @@
   import type { Path } from '$app/types';
   import { api, ApiError } from '../../../../api/client';
   import { appApi, logoutApp } from '../../../../api/session';
+  import { appApiBlob } from '../../../../api/session';
+  import DocumentUploader from '../../../documents/DocumentUploader.svelte';
+  import DocumentViewer from '../../../documents/DocumentViewer.svelte';
+  import type { DocumentItem } from '../../../documents/types';
   import { uiLanguage } from '../../../../api/locales';
   import { passwordStrength } from '../../../../password/strength';
   import PasswordFeedback from '../../../../password/PasswordFeedback.svelte';
@@ -37,6 +41,13 @@
   let resetError = $state('');
   const needsFirstPassword = $derived(profile?.has_local_password === false);
   const passwordPolicy = $derived(passwordStrength(newPassword));
+  let avatar = $state<DocumentItem | null>(null);
+  let avatarLoading = $state(true);
+  let avatarBusy = $state(false);
+  let avatarError = $state('');
+  let avatarNotice = $state('');
+  const avatarPath = '/api/users/profile/avatar';
+  const avatarMaxBytes = 2 * 1024 * 1024;
   let loading = $state(true);
   let saving = $state(false);
   let error = $state('');
@@ -84,6 +95,7 @@
     try {
       const account = await appApi<AppSelfProfileResponse>('/api/users/profile');
       profile = account.data;
+      void loadAvatar();
       availableTabs = await availableProfileTabs(tabExtensions);
       try {
         const choices = await api<{ data: ProfileLanguage[] }>('/apiopen/languages', { public: true });
@@ -100,6 +112,75 @@
     }
   }
   onMount(() => { void load(); });
+
+  function avatarFailure(cause: unknown): string {
+    if (cause instanceof ApiError) {
+      if (cause.status === 401) return explain(cause);
+      if (cause.status === 409) return t.avatarConflict;
+      if (cause.status === 413) return t.avatarTooLarge;
+      if (cause.status === 400) return t.avatarInvalid;
+    }
+    return t.avatarFailure;
+  }
+
+  async function loadAvatar(): Promise<void> {
+    avatarLoading = true;
+    avatarError = '';
+    try {
+      const result = await appApi<{ data: DocumentItem | null }>(avatarPath, { skipLocales: true });
+      avatar = result.data;
+    } catch (cause) {
+      avatarError = avatarFailure(cause);
+    } finally {
+      avatarLoading = false;
+    }
+  }
+
+  async function uploadAvatar(file: File): Promise<void> {
+    if (avatarBusy || avatarLoading || !profile) throw new Error('avatar_busy');
+    avatarBusy = true;
+    avatarError = '';
+    avatarNotice = '';
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const result = await appApi<{ data: DocumentItem }>(avatarPath, {
+        method: 'POST', body, skipLocales: true,
+        headers: { 'Accept-Language': locale.toLowerCase().startsWith('fr') ? 'fr' : 'en' }
+      });
+      avatar = result.data;
+    } catch (cause) {
+      avatarError = avatarFailure(cause);
+      throw cause;
+    } finally {
+      avatarBusy = false;
+    }
+  }
+
+  async function removeAvatar(): Promise<void> {
+    if (avatarBusy || avatarLoading || !avatar) return;
+    avatarBusy = true;
+    avatarError = '';
+    avatarNotice = '';
+    try {
+      await appApi<{ data: null }>(avatarPath, { method: 'DELETE', skipLocales: true });
+      avatar = null;
+      avatarNotice = t.avatarRemoved;
+    } catch (cause) {
+      avatarError = avatarFailure(cause);
+    } finally {
+      avatarBusy = false;
+    }
+  }
+
+  async function loadAvatarPreview(item: DocumentItem, signal: AbortSignal): Promise<Blob> {
+    try {
+      return await appApiBlob(avatarPath + '/preview', { maxBytes: avatarMaxBytes, mimeType: item.mimeType }, { signal, skipLocales: true, uiLang: locale });
+    } catch (cause) {
+      if (!signal.aborted && cause instanceof ApiError && cause.status === 401) explain(cause);
+      throw cause;
+    }
+  }
 
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -222,6 +303,31 @@
     <div class="profile-grid">
       {#if tab === 'details'}
       <section class="profile-card" data-profile-details>
+      <section class="avatar-panel" data-profile-avatar aria-label={t.avatarTitle}>
+        <h2>{t.avatarTitle}</h2>
+        <p>{t.avatarHelp}</p>
+        {#if avatarLoading}
+          <p role="status">{t.avatarLoading}</p>
+        {:else}
+          {#if avatar}
+            <div class="avatar-preview">
+              {#key avatar.id}
+                <DocumentViewer document={avatar} language={locale} maxPreviewBytes={avatarMaxBytes} loadPrivatePreview={loadAvatarPreview} />
+              {/key}
+            </div>
+            <button type="button" disabled={avatarBusy} onclick={removeAvatar}>{t.avatarRemove}</button>
+          {:else}
+            <p class="avatar-placeholder">{t.avatarEmpty}</p>
+          {/if}
+          <DocumentUploader language={locale} maxBytes={avatarMaxBytes} accept="image/jpeg,image/png,image/webp" disabled={avatarBusy} onUpload={uploadAvatar} />
+          {#if avatarError}
+            <p class="alert" role="alert">{avatarError}</p>
+            <button type="button" disabled={avatarBusy} onclick={loadAvatar}>{t.avatarReload}</button>
+          {/if}
+          {#if avatarNotice}<p class="success" role="status">{avatarNotice}</p>{/if}
+        {/if}
+      </section>
+      <div class="profile-divider"></div>
       <dl>
         <div><dt>{t.email}</dt><dd>{profile.email}</dd></div>
         <div><dt>{t.verification}</dt><dd>{profile.email_verified ? t.verified : t.unverified}</dd></div>
@@ -324,6 +430,11 @@
 </section>
 
 <style>
+  .avatar-panel { display: grid; gap: 12px; }
+  .avatar-panel p { margin: 0; }
+  .avatar-preview { max-width: 180px; overflow-wrap: anywhere; }
+  .avatar-preview :global(img) { width: 144px; height: 144px; object-fit: cover; border-radius: 50%; }
+  .avatar-placeholder { color: #667085; }
   .profile-page { max-width: 1160px; margin: 0 auto; }
   .profile-page h1 { margin: 0; }
   .profile-tabs { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 20px 0; border-bottom: 1px solid #e2e7ee; }

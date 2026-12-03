@@ -18,6 +18,7 @@ for (const multiple of [false, true]) {
     });
     await page.route('**/api/auth/me?*', route => route.fulfill({ json: { id: 7, context: 'app' } }));
     
+    await page.route('**/api/users/profile/avatar', route => route.fulfill({ json: { data: null } }));
     await page.route('**/api/users/profile?*', route => route.fulfill({ json: { data: { id: 7, email: 'profile@example.test', language: 'en', email_verified: true } } }));
     await page.route('**/apiopen/languages?*', route => route.fulfill({ json: { data: multiple ? [{ iso_code: 'fr', name: 'Français', primary: false}, { iso_code: 'en', name: 'English', primary: true}] : [{ iso_code: 'en', name: 'English', primary: true }] } }));
     await page.goto('/login');
@@ -95,4 +96,57 @@ test('external account sets first password through native recovery without the c
   await expect(page).toHaveURL(/\/profile\?tab=security$/);
   expect(resetRequests).toBe(1);
   expect(logoutRequests).toBe(0);
+});
+
+
+test('private profile photo uses native Documents upload, blob preview, replacement and removal', async ({ page }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==', 'base64');
+  type Item = { id: string; originalName: string; mimeType: string; size: number; visibility: 'private' };
+  let avatar: Item | null = null;
+  let uploads = 0;
+  let previews = 0;
+  let deletes = 0;
+  await page.route('**/apiopen/auth/browser/refresh?*', route => route.fulfill({ json: tokens }));
+  await page.route('**/api/auth/me?*', route => route.fulfill({ json: { id: 7, context: 'app' } }));
+  await page.route('**/api/users/profile?*', route => route.fulfill({ json: { data: { id: 7, email: 'profile@example.test', language: 'en', email_verified: true } } }));
+  await page.route('**/apiopen/languages?*', route => route.fulfill({ json: { data: [{ iso_code: 'en', name: 'English', primary: true }] } }));
+  await page.route('**/api/users/profile/avatar**', async route => {
+    const req = route.request();
+    expect(new URL(req.url()).search).toBe('');
+    expect((await req.allHeaders()).authorization).toBe('Bearer ' + tokens.access_token);
+    if (req.url().endsWith('/preview')) {
+      previews++;
+      expect(avatar).not.toBeNull();
+      return route.fulfill({ body: png, contentType: 'image/png', headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (req.method() === 'POST') {
+      uploads++;
+      expect((await req.allHeaders())['content-type']).toContain('multipart/form-data; boundary=');
+      expect(req.postData()).toContain('name="file"');
+      expect(req.postData()).not.toContain('name="user_id"');
+      avatar = { id: String(uploads).repeat(32), originalName: 'avatar-' + uploads + '.png', mimeType: 'image/png', size: png.length, visibility: 'private' };
+    } else if (req.method() === 'DELETE') {
+      deletes++;
+      avatar = null;
+    }
+    return route.fulfill({ json: { data: avatar } });
+  });
+
+  await page.goto('/profile');
+  const panel = page.locator('[data-profile-avatar]');
+  await expect(panel).toContainText('No profile photo.');
+  for (const index of [1, 2]) {
+    await panel.locator('input[type=file]').setInputFiles({ name: 'avatar-' + index + '.png', mimeType: 'image/png', buffer: png });
+    await panel.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(panel.locator('img')).toHaveAttribute('src', /^blob:/);
+    await expect(panel.locator('img')).toHaveAttribute('alt', 'avatar-' + index + '.png');
+  }
+  expect(uploads).toBe(2);
+  expect(previews).toBe(2);
+  await panel.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(panel.locator('img')).toHaveCount(0);
+  await expect(panel).toContainText('Profile photo removed.');
+  expect(deletes).toBe(1);
+  await page.reload();
+  await expect(panel).toContainText('No profile photo.');
 });

@@ -90,6 +90,8 @@ jobs:
           mkdir -p assembled-app/src/lib/modules/users/routes/register
           mkdir -p assembled-app/src/routes/register
           cp app/src/lib/modules/users/*.ts assembled-app/src/lib/modules/users/
+          mkdir -p assembled-app/src/lib/translations/users
+          cp app/src/lib/translations/*.ts assembled-app/src/lib/translations/users/
           cp app/src/routes/register/+page.svelte assembled-app/src/lib/modules/users/routes/register/+page.svelte
           cp app/tests/registration.e2e.ts assembled-app/src/routes/registration.e2e.ts
           cp app/tests/profile.e2e.ts assembled-app/src/routes/profile.e2e.ts

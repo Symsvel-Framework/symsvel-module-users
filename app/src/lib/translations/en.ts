@@ -98,6 +98,17 @@ export default {
     "emailVerificationBusy": "Confirming…",
     "emailVerificationSuccess": "New address confirmed. Sign in again with your new email.",
     "emailVerificationFailed": "Invalid, expired or already used confirmation link.",
-    "backToLogin": "Back to login"
+    "backToLogin": "Back to login",
+    "avatarTitle": "Profile photo",
+    "avatarHelp": "JPEG, PNG or WebP, maximum 2 MB. Your photo remains private.",
+    "avatarLoading": "Loading profile photo…",
+    "avatarEmpty": "No profile photo.",
+    "avatarRemove": "Remove photo",
+    "avatarRemoved": "Profile photo removed.",
+    "avatarReload": "Refresh photo",
+    "avatarConflict": "A photo operation is already in progress. Refresh before trying again.",
+    "avatarTooLarge": "The photo exceeds 2 MB.",
+    "avatarInvalid": "Invalid image. Choose a JPEG, PNG or WebP.",
+    "avatarFailure": "Unable to process the photo right now."
   }
 } as const;

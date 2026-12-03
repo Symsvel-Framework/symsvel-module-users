@@ -44,3 +44,10 @@ it('uses the public language catalog and renders independent responsive panels o
   expect(source).toContain('data-profile-password');
   expect(source).not.toContain('class="auth-shell"');
 });
+
+
+it('localizes avatar actions with English fallback', () => {
+  expect(appProfileCopy('fr').avatarTitle).toBe('Photo de profil');
+  expect(appProfileCopy('en').avatarTitle).toBe('Profile photo');
+  expect(appProfileCopy('de').avatarRemove).toBe('Remove photo');
+});

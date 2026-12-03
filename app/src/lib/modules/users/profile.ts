@@ -54,7 +54,18 @@ const copy = {
     "emailVerificationBusy": "Confirmation en cours…",
     "emailVerificationSuccess": "Nouvelle adresse confirmée. Reconnectez-vous avec celle-ci.",
     "emailVerificationFailed": "Lien invalide, expiré ou déjà utilisé.",
-    "backToLogin": "Revenir à la connexion"
+    "backToLogin": "Revenir à la connexion",
+    "avatarTitle": "Photo de profil",
+    "avatarHelp": "Image JPEG, PNG ou WebP, 2 Mo maximum. Votre photo reste privée.",
+    "avatarLoading": "Chargement de la photo…",
+    "avatarEmpty": "Aucune photo de profil.",
+    "avatarRemove": "Supprimer la photo",
+    "avatarRemoved": "Photo de profil supprimée.",
+    "avatarReload": "Actualiser la photo",
+    "avatarConflict": "Une opération sur la photo est déjà en cours. Actualisez avant de réessayer.",
+    "avatarTooLarge": "La photo dépasse 2 Mo.",
+    "avatarInvalid": "Image invalide. Choisissez un JPEG, PNG ou WebP.",
+    "avatarFailure": "Impossible de traiter la photo pour le moment."
   },
   "en": {
     "title": "My profile",
@@ -106,7 +117,18 @@ const copy = {
     "emailVerificationBusy": "Confirming…",
     "emailVerificationSuccess": "New address confirmed. Sign in again with your new email.",
     "emailVerificationFailed": "Invalid, expired or already used confirmation link.",
-    "backToLogin": "Back to login"
+    "backToLogin": "Back to login",
+    "avatarTitle": "Profile photo",
+    "avatarHelp": "JPEG, PNG or WebP, maximum 2 MB. Your photo remains private.",
+    "avatarLoading": "Loading profile photo…",
+    "avatarEmpty": "No profile photo.",
+    "avatarRemove": "Remove photo",
+    "avatarRemoved": "Profile photo removed.",
+    "avatarReload": "Refresh photo",
+    "avatarConflict": "A photo operation is already in progress. Refresh before trying again.",
+    "avatarTooLarge": "The photo exceeds 2 MB.",
+    "avatarInvalid": "Invalid image. Choose a JPEG, PNG or WebP.",
+    "avatarFailure": "Unable to process the photo right now."
   }
 };
 export type AppProfileCopy = typeof copy.fr;
