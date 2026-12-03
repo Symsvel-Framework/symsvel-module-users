@@ -49,7 +49,7 @@ final class UserAvatarStorageTest extends TestCase
         $this->documents = new DocumentService(
             new DocumentRepository($this->db),
             $this->disk,
-            new StorageUrlResolver('', 'https://api.example.test'),
+            new StorageUrlResolver('', backendOrigin: 'https://api.example.test'),
         );
         $this->avatars = new UserAvatarStorage($this->documents);
     }
