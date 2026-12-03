@@ -36,6 +36,14 @@ final readonly class UserAvatarRelations
         return is_string($id) ? $this->documents->find($id) : null;
     }
 
+    /** Existing non-neutralized account, including disabled accounts in BO. */
+    public function ownerAvailable(int $userId): bool
+    {
+        return $this->db->fetchOne(
+            'SELECT id FROM symsvel_users WHERE id = ? AND anonymized_at IS NULL', [$userId],
+        ) !== false;
+    }
+
     /** Persist the intent before Documents can write bytes. */
     public function beginUpload(int $userId): string
     {
@@ -72,23 +80,7 @@ final readonly class UserAvatarRelations
         $this->assertIndependent();
         return $this->db->transactional(function () use ($userId, $operation, $document): ?string {
             $this->lockOwner($userId, true);
-            $intent = $this->db->fetchAssociative(
-                'SELECT user_id, phase, document_id FROM '.self::OPERATIONS.' WHERE id = ?', [$operation],
-            );
-            if ($intent === false || (int) $intent['user_id'] !== $userId
-                || $intent['phase'] !== 'creating' || $intent['document_id'] !== null) {
-                throw new \DomainException('Avatar operation no longer attachable.');
-            }
-
-            $policy = UserAvatarStorage::policy();
-            $extension = $policy->allowedTypes[$document->mimeType] ?? null;
-            $expected = 'users/'.$userId.'/avatars/'.$operation.'/'.$document->id.'.'.$extension;
-            $stored = $this->documents->find($document->id);
-            if ($extension === null || $document->size > $policy->maxBytes
-                || $document->visibility !== DocumentVisibility::PRIVATE || $document->storageKey !== $expected
-                || $stored === null || $stored != $document) {
-                throw new \DomainException('Document does not belong to this avatar operation.');
-            }
+            $this->assertCreationDocument($userId, $operation, $document);
 
             $previous = $this->db->fetchOne('SELECT document_id FROM '.self::LINKS.' WHERE user_id = ?', [$userId]);
             if ($previous === false) {
@@ -103,6 +95,42 @@ final readonly class UserAvatarRelations
 
             return $operation;
         });
+    }
+
+    /**
+     * A known successful upload whose request lost authorization must not
+     * become the current avatar. Preserve a cleanup intent before deletion.
+     * Never invoke this to guess the outcome of an ambiguous attach commit.
+     */
+    public function abandonUpload(int $userId, string $operation, Document $document): void
+    {
+        $this->assertIndependent();
+        $this->db->transactional(function () use ($userId, $operation, $document): void {
+            $this->lockOwner($userId, false);
+            $this->assertCreationDocument($userId, $operation, $document);
+            $this->db->update(self::OPERATIONS, ['phase' => 'cleanup', 'document_id' => $document->id], ['id' => $operation]);
+        });
+    }
+
+    private function assertCreationDocument(int $userId, string $operation, Document $document): void
+    {
+        $intent = $this->db->fetchAssociative(
+            'SELECT user_id, phase, document_id FROM '.self::OPERATIONS.' WHERE id = ?', [$operation],
+        );
+        if ($intent === false || (int) $intent['user_id'] !== $userId
+            || $intent['phase'] !== 'creating' || $intent['document_id'] !== null) {
+            throw new \DomainException('Avatar operation no longer attachable.');
+        }
+
+        $policy = UserAvatarStorage::policy();
+        $extension = $policy->allowedTypes[$document->mimeType] ?? null;
+        $expected = 'users/'.$userId.'/avatars/'.$operation.'/'.$document->id.'.'.$extension;
+        $stored = $this->documents->find($document->id);
+        if ($extension === null || $document->size > $policy->maxBytes
+            || $document->visibility !== DocumentVisibility::PRIVATE || $document->storageKey !== $expected
+            || $stored === null || $stored != $document) {
+            throw new \DomainException('Document does not belong to this avatar operation.');
+        }
     }
 
     /** Standalone profile or BO removal; physical deletion is separate. */

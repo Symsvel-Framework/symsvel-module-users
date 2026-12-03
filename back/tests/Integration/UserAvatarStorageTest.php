@@ -8,6 +8,27 @@ use Composer\InstalledVersions;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\ORMSetup;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Translation\Loader\ArrayLoader;
+use Symfony\Component\Translation\Translator;
+use SymSvel\Module\Acls\Access\BoAccessDecision;
+use SymSvel\Module\Acls\Access\BoAccessGate;
+use SymSvel\Module\Auth\Identity\AuthenticatedTokenResolver;
+use SymSvel\Module\Auth\Identity\ContextIdentityProvider;
+use SymSvel\Module\Auth\Schema\AuthTokenSchema;
+use SymSvel\Module\Auth\Token\AccessTokenVerifier;
+use SymSvel\Module\Auth\Token\DbalTokenStore;
+use SymSvel\Module\Auth\Token\TokenFactory;
+use SymSvel\Module\Auth\Token\TokenIssuer;
+use SymSvel\Module\Auth\Token\TokenSubject;
+use SymSvel\Module\Documents\Http\DocumentErrorTranslator;
+use SymSvel\Module\Documents\Http\DocumentResponseFactory;
+use SymSvel\Module\Users\Auth\UserIdentityProvider;
+use SymSvel\Module\Users\Controller\UserAvatarController;
+use SymSvel\Module\Users\Entity\User;
 use DoctrineMigrations\Version20261202120000;
 use DoctrineMigrations\Version20261202140000;
 use PHPUnit\Framework\TestCase;
@@ -48,6 +69,7 @@ final class UserAvatarStorageTest extends TestCase
             $class = 'DoctrineMigrations\\Version'.$version;
             (new $class($this->db, new NullLogger()))->up($schema);
         }
+        AuthTokenSchema::apply($schema);
         (new Version20261202120000($this->db, new NullLogger()))->up($schema);
         (new Version20261202140000($this->db, new NullLogger()))->up($schema);
         foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) {
@@ -262,6 +284,118 @@ final class UserAvatarStorageTest extends TestCase
             self::assertSame($document->id, $this->db->fetchOne('SELECT id FROM symsvel_document_deletions WHERE id = ?', [$document->id]));
             self::assertNull($this->relations->current(12));
         }
+    }
+
+    public function testAuthenticatedAppAndBoRoutesUseOnlyOwningAccountAndNativeAcl(): void
+    {
+        $this->db->executeStatement('UPDATE symsvel_users SET email_verified_at = ?',['2026-12-01 11:00:00']);
+        $config = ORMSetup::createAttributeMetadataConfiguration([dirname((new \ReflectionClass(User::class))->getFileName())], true);
+        $config->enableNativeLazyObjects(true);
+        $em = new EntityManager($this->db, $config);
+        $tokens = new DbalTokenStore($this->db);
+        $issuer = new TokenIssuer($tokens, new TokenFactory());
+        $now = new \DateTimeImmutable();
+        $a = $issuer->issue(new TokenSubject('app', 12), $now)->access->raw;
+        $b = $issuer->issue(new TokenSubject('app', 34), $now)->access->raw;
+        $boToken = $issuer->issue(new TokenSubject('bo', 12), $now)->access->raw;
+        $resolver = new AuthenticatedTokenResolver(new AccessTokenVerifier($tokens), new ContextIdentityProvider([new UserIdentityProvider($em)]));
+        // The ACL adapter is the existing BO boundary; only its decision is
+        // simulated here. Native BO authorization is qualified by host CT.
+        $gate = $this->createMock(BoAccessGate::class);
+        $gate->method('check')->willReturnCallback(static function (Request $request, string $resource, string $action): BoAccessDecision {
+            self::assertSame('users', $resource);
+            self::assertContains($action, ['list', 'update']);
+            return match ($request->headers->get('Authorization')) {
+                'Bearer bo-reader' => $action === 'list' ? new BoAccessDecision(200, 1, 'ROLE_READER') : new BoAccessDecision(403),
+                'Bearer bo-editor' => new BoAccessDecision(200, 1, 'ROLE_ADMIN'),
+                default => new BoAccessDecision(401),
+            };
+        });
+        $translator = new Translator('en');
+        $controller = new UserAvatarController(
+            $resolver, $gate, $this->relations, $this->avatars,
+            new DocumentResponseFactory($this->documents), new DocumentErrorTranslator($translator), new NullLogger(),
+        );
+
+        $request = static fn (string $token, string $method = 'GET', array $query = [], array $form = [], array $files = []): Request =>
+            new Request($query, $form, [], [], $files, [
+                'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+                'REQUEST_METHOD' => $method,
+                'CONTENT_TYPE' => 'multipart/form-data; boundary=fixture',
+            ]);
+
+        self::assertSame(401, $controller->appShow($request(''))->getStatusCode());
+        self::assertSame(401, $controller->appShow($request($boToken))->getStatusCode());
+        self::assertSame(200, $controller->appShow($request($a))->getStatusCode());
+        self::assertSame(['data' => null], json_decode($controller->appShow($request($a))->getContent(), true));
+        self::assertSame(400, $controller->appUpload($request($a, 'POST', [], ['user_id' => 34], ['file' => $this->file($this->png(), 'a.png')]))->getStatusCode());
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_documents'));
+
+        $first = $controller->appUpload($request($a, 'POST', [], [], ['file' => $this->file($this->png(), 'a.png')]));
+        self::assertSame(200, $first->getStatusCode());
+        $item = json_decode($first->getContent(), true)['data'];
+        self::assertSame(['id', 'originalName', 'mimeType', 'size', 'visibility'], array_keys($item));
+        self::assertSame('private', $item['visibility']);
+        self::assertSame('image/png', $item['mimeType']);
+        self::assertSame($item['id'], $this->relations->current(12)?->id);
+        self::assertNull($this->relations->current(34));
+
+        $preview = $controller->appPreview($request($a));
+        self::assertSame(200, $preview->getStatusCode());
+        self::assertSame('image/png', $preview->headers->get('Content-Type'));
+        self::assertTrue($preview->headers->hasCacheControlDirective('no-store'));
+        ob_start();
+        try {
+            $preview->sendContent();
+            self::assertSame($this->png(), ob_get_contents());
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertSame(404, $controller->appPreview($request($b))->getStatusCode());
+        self::assertSame(400, $controller->appPreview($request($b, 'GET', ['document_id' => $item['id']]))->getStatusCode());
+        self::assertSame(400, $controller->appDelete($request($b, 'DELETE', ['user_id' => 12]))->getStatusCode());
+        self::assertSame(401, $controller->boShow($request($a), 12)->getStatusCode());
+        self::assertSame(403, $controller->boDelete($request('bo-reader', 'DELETE'), 12)->getStatusCode());
+        self::assertSame(200, $controller->boShow($request('bo-reader'), 12)->getStatusCode());
+        self::assertSame(404, $controller->boShow($request('bo-reader'), 999)->getStatusCode());
+
+        $invalid = $controller->appUpload($request($a, 'POST', [], [], ['file' => $this->file('Not an image.', 'fake.png')]));
+        self::assertSame(400, $invalid->getStatusCode());
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_user_avatar_operations'));
+        self::assertSame($item['id'], $this->relations->current(12)?->id);
+        $replacement = $controller->boUpload($request('bo-editor', 'POST', [], [], ['file' => $this->file($this->png(), 'replacement.png')]), 12);
+        self::assertSame(200, $replacement->getStatusCode());
+        self::assertNull($this->documents->find($item['id']));
+        $other = $controller->appUpload($request($b, 'POST', [], [], ['file' => $this->file($this->png(), 'b.png')]));
+        self::assertSame(200, $other->getStatusCode());
+        $otherId = $this->relations->current(34)?->id;
+        self::assertSame(200, $controller->appDelete($request($a, 'DELETE'))->getStatusCode());
+        self::assertNull($this->relations->current(12));
+        self::assertSame($otherId, $this->relations->current(34)?->id);
+        self::assertSame(200, $controller->boDelete($request('bo-editor', 'DELETE'), 34)->getStatusCode());
+        self::assertNull($this->relations->current(34));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM symsvel_documents'));
+
+        $tokens->revokeSubject(new TokenSubject('app', 12), new \DateTimeImmutable());
+        self::assertSame(401, $controller->appUpload($request($a, 'POST', [], [], ['file' => $this->file($this->png(), 'a.png')]))->getStatusCode());
+        $em->close();
+    }
+
+    public function testAbandonKnownUploadRetainsPreviousAvatarAndDeletesOnlyNewDocument(): void
+    {
+        $firstOperation = $this->relations->beginUpload(12);
+        $first = $this->avatars->upload(12, $firstOperation, $this->file($this->png(), 'first.png'));
+        $this->relations->attach(12, $firstOperation, $first);
+
+        $operation = $this->relations->beginUpload(12);
+        $unattached = $this->avatars->upload(12, $operation, $this->file($this->png(), 'second.png'));
+        $this->relations->abandonUpload(12, $operation, $unattached);
+        $this->relations->cleanup($operation);
+
+        self::assertSame($first->id, $this->relations->current(12)?->id);
+        self::assertNull($this->documents->find($unattached->id));
+        self::assertTrue($this->disk->exists(StorageSpace::PRIVATE, $first->storageKey));
     }
 
     private function png(): string
