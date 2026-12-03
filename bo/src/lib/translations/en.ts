@@ -40,5 +40,16 @@ export default {
   "conflict": "Email already in use.",
   "invalid": "Invalid input.",
   "session": "Session expired. Please sign in.",
-  "failure": "Operation failed."
+  "failure": "Operation failed.",
+  "avatarTitle": "Profile photo",
+  "avatarHelp": "JPEG, PNG or WebP, maximum 2 MB. The photo is private.",
+  "avatarEmpty": "No profile photo.",
+  "avatarRemove": "Remove photo",
+  "avatarConfirmRemove": "Remove this user's photo?",
+  "avatarRemoved": "Photo removed.",
+  "avatarDisabled": "The account must be active to add a photo.",
+  "avatarConflict": "A photo operation is already in progress. Refresh before trying again.",
+  "avatarTooLarge": "The photo exceeds 2 MB.",
+  "avatarInvalid": "Invalid image. Choose a JPEG, PNG or WebP.",
+  "avatarFailure": "Unable to process the photo."
 } as const;

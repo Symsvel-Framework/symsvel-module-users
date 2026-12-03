@@ -7,7 +7,7 @@ describe('BO Users invitation and navigation', () => {
     expect(boUsersCopy('fr-FR').create).toBe('Inviter un utilisateur');
     expect(boUsersCopy('en-US').save).toBe('Save');
     expect(boUsersCopy('fr').inviteIntro).toContain('mot de passe');
-    expect(boUsersCopy('de-DE').create).toBe('Inviter un utilisateur');
+    expect(boUsersCopy('de-DE').create).toBe('Invite user');
   });
 
   it('distinguishes a disabled account from a permanently neutralized identity', () => {
@@ -25,4 +25,11 @@ describe('BO Users invitation and navigation', () => {
     expect(boNavigation.action).toBe('list');
     expect(boNavigation.resource).toBe('users');
   });
+});
+
+
+it('localizes private avatar management with English fallback', () => {
+  expect(boUsersCopy('fr').avatarTitle).toBe('Photo de profil');
+  expect(boUsersCopy('en').avatarTitle).toBe('Profile photo');
+  expect(boUsersCopy('de').avatarRemove).toBe('Remove photo');
 });

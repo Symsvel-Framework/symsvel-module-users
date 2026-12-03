@@ -196,6 +196,9 @@ jobs:
           mkdir -p assembled-bo/src/lib/modules/users/routes/users
           mkdir -p assembled-bo/src/routes/users
           cp bo/src/lib/modules/users/*.ts assembled-bo/src/lib/modules/users/
+          mkdir -p assembled-bo/src/lib/translations/users
+          cp bo/src/lib/translations/*.ts assembled-bo/src/lib/translations/users/
+          cp bo/tests/avatar.e2e.ts assembled-bo/src/routes/avatar.e2e.ts
           cp bo/src/routes/users/+page.svelte assembled-bo/src/lib/modules/users/routes/users/+page.svelte
           cat > assembled-bo/src/routes/users/+page.svelte <<'ROUTE'
           <script lang="ts">
@@ -219,3 +222,4 @@ jobs:
           npm run lint
           npm run build
           npm run test:unit -- --run
+          npx playwright test src/routes/avatar.e2e.ts

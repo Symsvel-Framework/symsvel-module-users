@@ -40,5 +40,16 @@ export default {
   "conflict": "Adresse déjà utilisée.",
   "invalid": "Saisie invalide.",
   "session": "Session expirée. Reconnectez-vous.",
-  "failure": "Opération impossible."
+  "failure": "Opération impossible.",
+  "avatarTitle": "Photo de profil",
+  "avatarHelp": "JPEG, PNG ou WebP, 2 Mo maximum. La photo est privée.",
+  "avatarEmpty": "Aucune photo de profil.",
+  "avatarRemove": "Supprimer la photo",
+  "avatarConfirmRemove": "Supprimer la photo de cet utilisateur ?",
+  "avatarRemoved": "Photo supprimée.",
+  "avatarDisabled": "Le compte doit être actif pour ajouter une photo.",
+  "avatarConflict": "Une opération sur la photo est déjà en cours. Actualisez avant de réessayer.",
+  "avatarTooLarge": "La photo dépasse 2 Mo.",
+  "avatarInvalid": "Image invalide. Choisissez un JPEG, PNG ou WebP.",
+  "avatarFailure": "Impossible de traiter la photo."
 } as const;

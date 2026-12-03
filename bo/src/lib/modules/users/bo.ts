@@ -28,7 +28,18 @@ const messages = {
     created: 'Utilisateur invité.', updated: 'Utilisateur modifié.', deleted: 'Utilisateur supprimé.',
     mailPending: 'E-mail non délivré. Le lien peut être renvoyé depuis la liste.',
     forbidden: 'Action non autorisée.', conflict: 'Adresse déjà utilisée.', invalid: 'Saisie invalide.',
-    session: 'Session expirée. Reconnectez-vous.', failure: 'Opération impossible.'
+    session: 'Session expirée. Reconnectez-vous.', failure: 'Opération impossible.',
+    avatarTitle: "Photo de profil",
+    avatarHelp: "JPEG, PNG ou WebP, 2 Mo maximum. La photo est privée.",
+    avatarEmpty: "Aucune photo de profil.",
+    avatarRemove: "Supprimer la photo",
+    avatarConfirmRemove: "Supprimer la photo de cet utilisateur ?",
+    avatarRemoved: "Photo supprimée.",
+    avatarDisabled: "Le compte doit être actif pour ajouter une photo.",
+    avatarConflict: "Une opération sur la photo est déjà en cours. Actualisez avant de réessayer.",
+    avatarTooLarge: "La photo dépasse 2 Mo.",
+    avatarInvalid: "Image invalide. Choisissez un JPEG, PNG ou WebP.",
+    avatarFailure: "Impossible de traiter la photo."
   },
   en: {
     title: 'Users', heading: 'Manage users',
@@ -45,7 +56,18 @@ const messages = {
     created: 'User invited.', updated: 'User updated.', deleted: 'User deleted.',
     mailPending: 'Email not delivered. You can resend the link from the list.',
     forbidden: 'Permission denied.', conflict: 'Email already in use.', invalid: 'Invalid input.',
-    session: 'Session expired. Please sign in.', failure: 'Operation failed.'
+    session: 'Session expired. Please sign in.', failure: 'Operation failed.',
+    avatarTitle: "Profile photo",
+    avatarHelp: "JPEG, PNG or WebP, maximum 2 MB. The photo is private.",
+    avatarEmpty: "No profile photo.",
+    avatarRemove: "Remove photo",
+    avatarConfirmRemove: "Remove this user's photo?",
+    avatarRemoved: "Photo removed.",
+    avatarDisabled: "The account must be active to add a photo.",
+    avatarConflict: "A photo operation is already in progress. Refresh before trying again.",
+    avatarTooLarge: "The photo exceeds 2 MB.",
+    avatarInvalid: "Invalid image. Choose a JPEG, PNG or WebP.",
+    avatarFailure: "Unable to process the photo."
   }
 };
 export function isNeutralized(user: BoUser): boolean { return typeof user.anonymized_at === 'string' && user.anonymized_at.length > 0; }
