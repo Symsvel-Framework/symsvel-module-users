@@ -120,6 +120,22 @@ final class UserAvatarStorageTest extends TestCase
         $this->relations = new UserAvatarRelations($this->db, $this->documents);
     }
 
+    public function testAvatarTablesRemainOwnedButAreNotOrmManaged(): void
+    {
+        $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/module.json'), true, 32, JSON_THROW_ON_ERROR);
+        self::assertSame(['symsvel_users', 'symsvel_user_avatars', 'symsvel_user_avatar_operations'], $manifest['tables']);
+        self::assertSame(['symsvel_user_avatars', 'symsvel_user_avatar_operations'], $manifest['manualTables']);
+        self::assertTrue($this->db->createSchemaManager()->tablesExist($manifest['tables']));
+        $metadata = ORMSetup::createAttributeMetadataConfiguration([dirname((new \ReflectionClass(User::class))->getFileName())], true);
+        $metadata->enableNativeLazyObjects(true);
+        $em = new EntityManager($this->db, $metadata);
+        $desired = (new \Doctrine\ORM\Tools\SchemaTool($em))->getSchemaFromMetadata($em->getMetadataFactory()->getAllMetadata());
+        self::assertTrue($desired->hasTable('symsvel_users'));
+        foreach ($manifest['manualTables'] as $table) {
+            self::assertFalse($desired->hasTable($table));
+        }
+    }
+
     protected function tearDown(): void
     {
         if (isset($this->db)) {

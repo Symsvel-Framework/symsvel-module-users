@@ -19,5 +19,9 @@
     "documentation": {
         "dev": "docs/dev"
     },
-    "extensions": []
+    "extensions": [],
+    "manualTables": [
+        "symsvel_user_avatars",
+        "symsvel_user_avatar_operations"
+    ]
 }
