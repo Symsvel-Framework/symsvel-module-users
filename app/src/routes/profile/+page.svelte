@@ -319,14 +319,18 @@
                 <DocumentViewer document={avatar} language={locale} maxPreviewBytes={avatarMaxBytes} loadPrivatePreview={loadAvatarPreview} />
               {/key}
             </div>
-            <button type="button" disabled={avatarBusy} onclick={removeAvatar}>{t.avatarRemove}</button>
+            <div class="form avatar-actions">
+              <button class="avatar-remove" type="button" disabled={avatarBusy} onclick={removeAvatar}>{t.avatarRemove}</button>
+            </div>
           {:else}
             <p class="avatar-placeholder">{t.avatarEmpty}</p>
           {/if}
           <DocumentUploader language={locale} maxBytes={avatarMaxBytes} accept="image/jpeg,image/png,image/webp" disabled={avatarBusy} onUpload={uploadAvatar} />
           {#if avatarError}
             <p class="alert" role="alert">{avatarError}</p>
-            <button type="button" disabled={avatarBusy} onclick={() => loadAvatar(true)}>{t.avatarReload}</button>
+            <div class="form avatar-actions">
+              <button type="button" disabled={avatarBusy} onclick={() => loadAvatar(true)}>{t.avatarReload}</button>
+            </div>
           {/if}
           {#if avatarNotice}<p class="success" role="status">{avatarNotice}</p>{/if}
         {/if}
@@ -436,6 +440,11 @@
 <style>
   .avatar-panel { display: grid; gap: 12px; }
   .avatar-panel p { margin: 0; }
+  .avatar-actions { margin-top: 0; }
+  .avatar-actions button { justify-self: start; margin-top: 0; }
+  .avatar-actions .avatar-remove { background: #fff; color: #9d2626; border: 1px solid #e8b8b8; }
+  .avatar-actions .avatar-remove:hover:not(:disabled) { background: #fff1f1; }
+  .avatar-actions button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
   .avatar-preview { max-width: 180px; overflow-wrap: anywhere; }
   .avatar-preview :global(img) { width: 144px; height: 144px; object-fit: cover; border-radius: 50%; }
   .avatar-placeholder { color: #667085; }

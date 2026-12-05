@@ -138,6 +138,7 @@ test('private profile photo uses native Documents upload, blob preview, replacem
   const topbar = page.locator('[data-account-avatar]');
   await expect(panel).toContainText('No profile photo.');
   await expect(topbar.locator('svg')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Upload', exact: true })).toHaveCSS('border-radius', '9px');
   for (const index of [1, 2]) {
     await panel.locator('input[type=file]').setInputFiles({ name: 'avatar-' + index + '.png', mimeType: 'image/png', buffer: png });
     await panel.getByRole('button', { name: 'Upload', exact: true }).click();
@@ -147,6 +148,7 @@ test('private profile photo uses native Documents upload, blob preview, replacem
   }
   expect(uploads).toBe(2);
   expect(previews).toBeGreaterThanOrEqual(4);
+  await expect(panel.getByRole('button', { name: 'Remove photo' })).toHaveCSS('border-radius', '9px');
   await panel.getByRole('button', { name: 'Remove photo' }).click();
   await expect(panel.locator('img')).toHaveCount(0);
   await expect(panel).toContainText('Profile photo removed.');

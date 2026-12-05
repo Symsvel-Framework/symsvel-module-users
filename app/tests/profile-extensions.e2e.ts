@@ -62,3 +62,31 @@ for (const enabled of [false, true]) {
     expect(writes).toBe(0);
   });
 }
+
+
+test('transport-only Mails capability is available in the actual profile host', async ({ page }) => {
+  await page.route('**/apiopen/auth/browser/refresh?*', route => route.fulfill({ json: tokens }));
+  await page.route('**/api/auth/me?*', route => route.fulfill({ json: { id: 7, context: 'app' } }));
+  await page.route('**/api/users/profile?*', route => route.fulfill({ json: { data: {
+    id: 7, email: 'profile@example.test', language: 'en', email_verified: true, has_local_password: true
+  } } }));
+  await page.route('**/api/users/profile/avatar', route => route.fulfill({ json: { data: null } }));
+  await page.route('**/apiopen/languages?*', route => route.fulfill({ json: { data: [{ iso_code: 'en', name: 'English', primary: true }] } }));
+  await page.route('**/api/mails/templates?*', async route => {
+    expect((await route.request().allHeaders()).authorization).toBe('Bearer ' + tokens.access_token);
+    return route.fulfill({ json: { data: [], appearanceLocales: [], customTransportEnabled: true } });
+  });
+  await page.route('**/api/mails/sender?*', route => route.fulfill({ json: { data: { customization: null, revision: null, verified: false } } }));
+  await page.route('**/api/mails/transport?*', route => route.fulfill({ json: { data: {
+    configuration: null, revision: null, unreadable: false, qualified: false, selected: false, active: false
+  } } }));
+  await page.route('**/api/mails/transport/providers?*', route => route.fulfill({ json: { data: [] } }));
+  await page.goto('/profile');
+  await page.getByRole('link', { name: 'Emails', exact: true }).click();
+  const panel = page.locator('[data-profile-extension="mails"]');
+  await expect(panel.getByLabel('Sender email address')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Appearance', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Templates', exact: true })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Transport', exact: true }).click();
+  await expect(panel.getByLabel('Transport choice')).toHaveValue('default');
+});
