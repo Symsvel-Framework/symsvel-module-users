@@ -10,7 +10,7 @@
   let busy = $state(false);
   let success = $state(false);
   let error = $state(false);
-  const locale = $derived($uiLanguage ?? 'fr');
+  const locale = $derived($uiLanguage ?? (typeof navigator === 'undefined' ? 'en' : navigator.language));
   const t = $derived(appProfileCopy(locale));
 
   onMount(() => {

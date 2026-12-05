@@ -50,6 +50,10 @@ export default {
   },
   "profile": {
     "title": "Mon profil",
+    "detailsTab": "Informations personnelles",
+    "securityTab": "Sécurité",
+    "consentsTab": "Consentements",
+    "privacyPolicy": "Données personnelles et cookies",
     "intro": "Informations de mon compte et préférences.",
     "email": "Adresse e-mail",
     "verification": "Adresse e-mail",
@@ -66,6 +70,13 @@ export default {
     "password": "Réinitialiser mon mot de passe",
     "readonly": "L’adresse e-mail ne peut pas être modifiée sans confirmation de la nouvelle boîte.",
     "passwordTitle": "Changer mon mot de passe",
+    "firstPasswordTitle": "Définir mon mot de passe",
+    "firstPasswordHelp": "Votre compte ne possède pas encore de mot de passe local. Définissez-en un grâce au lien envoyé à votre adresse confirmée, notamment avant de dissocier un compte de connexion externe.",
+    "sendPasswordLink": "Envoyer un lien pour définir mon mot de passe",
+    "forgotPasswordLink": "Envoyer un lien de réinitialisation",
+    "passwordLinkAccepted": "Si la demande a été acceptée, un lien vous sera envoyé par e-mail. Consultez votre boîte de réception.",
+    "passwordLinkFailed": "Impossible de demander le lien pour le moment. Réessayez.",
+    "passwordRequiredForEmail": "Définissez d’abord un mot de passe local depuis l’onglet Sécurité pour modifier votre adresse e-mail.",
     "currentPassword": "Mot de passe actuel",
     "newPassword": "Nouveau mot de passe",
     "confirmPassword": "Confirmer le nouveau mot de passe",
@@ -87,6 +98,17 @@ export default {
     "emailVerificationBusy": "Confirmation en cours…",
     "emailVerificationSuccess": "Nouvelle adresse confirmée. Reconnectez-vous avec celle-ci.",
     "emailVerificationFailed": "Lien invalide, expiré ou déjà utilisé.",
-    "backToLogin": "Revenir à la connexion"
+    "backToLogin": "Revenir à la connexion",
+    "avatarTitle": "Photo de profil",
+    "avatarHelp": "Image JPEG, PNG ou WebP, 2 Mo maximum. Votre photo reste privée.",
+    "avatarLoading": "Chargement de la photo…",
+    "avatarEmpty": "Aucune photo de profil.",
+    "avatarRemove": "Supprimer la photo",
+    "avatarRemoved": "Photo de profil supprimée.",
+    "avatarReload": "Actualiser la photo",
+    "avatarConflict": "Une opération sur la photo est déjà en cours. Actualisez avant de réessayer.",
+    "avatarTooLarge": "La photo dépasse 2 Mo.",
+    "avatarInvalid": "Image invalide. Choisissez un JPEG, PNG ou WebP.",
+    "avatarFailure": "Impossible de traiter la photo pour le moment."
   }
 } as const;

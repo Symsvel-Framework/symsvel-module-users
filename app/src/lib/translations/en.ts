@@ -50,6 +50,10 @@ export default {
   },
   "profile": {
     "title": "My profile",
+    "detailsTab": "Personal information",
+    "securityTab": "Security",
+    "consentsTab": "Consents",
+    "privacyPolicy": "Personal data and cookies",
     "intro": "Account information and preferences.",
     "email": "Email address",
     "verification": "Email address",
@@ -66,6 +70,13 @@ export default {
     "password": "Reset my password",
     "readonly": "The email address cannot be changed without verifying the new mailbox.",
     "passwordTitle": "Change my password",
+    "firstPasswordTitle": "Set my password",
+    "firstPasswordHelp": "Your account does not have a local password yet. Set one using the link sent to your verified email address, especially before unlinking an external sign-in account.",
+    "sendPasswordLink": "Send a link to set my password",
+    "forgotPasswordLink": "Send a password reset link",
+    "passwordLinkAccepted": "If your request was accepted, an email with a link will be sent. Check your inbox.",
+    "passwordLinkFailed": "Unable to request a link right now. Try again.",
+    "passwordRequiredForEmail": "Set a local password in the Security tab before changing your email address.",
     "currentPassword": "Current password",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
@@ -87,6 +98,17 @@ export default {
     "emailVerificationBusy": "Confirming…",
     "emailVerificationSuccess": "New address confirmed. Sign in again with your new email.",
     "emailVerificationFailed": "Invalid, expired or already used confirmation link.",
-    "backToLogin": "Back to login"
+    "backToLogin": "Back to login",
+    "avatarTitle": "Profile photo",
+    "avatarHelp": "JPEG, PNG or WebP, maximum 2 MB. Your photo remains private.",
+    "avatarLoading": "Loading profile photo…",
+    "avatarEmpty": "No profile photo.",
+    "avatarRemove": "Remove photo",
+    "avatarRemoved": "Profile photo removed.",
+    "avatarReload": "Refresh photo",
+    "avatarConflict": "A photo operation is already in progress. Refresh before trying again.",
+    "avatarTooLarge": "The photo exceeds 2 MB.",
+    "avatarInvalid": "Invalid image. Choose a JPEG, PNG or WebP.",
+    "avatarFailure": "Unable to process the photo right now."
   }
 } as const;

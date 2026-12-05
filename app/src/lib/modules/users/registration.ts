@@ -39,7 +39,7 @@ const labels = {
 };
 export type RegistrationCopy = (typeof labels)['fr'];
 export function registrationCopy(language: string | null): RegistrationCopy {
-  const base = language?.toLowerCase().split('-')[0] === 'en' ? labels.en : labels.fr;
+  const base = language?.trim().toLowerCase().replace(/_/g, '-').split('-')[0] === 'fr' ? labels.fr : labels.en;
   return Object.fromEntries(Object.entries(base).map(([key, value]) => [
     key, Array.isArray(value)
       ? value.map((entry, index) => generatedTranslation(language, 'app.users.registration.' + key + '.' + index) ?? entry)

@@ -13,6 +13,8 @@ use SymSvel\Module\Acls\Access\BoAccessGate;
 use SymSvel\Module\Auth\Identity\EmailVerificationDispatch;
 use SymSvel\Module\Auth\Identity\AppInvitationDispatch;
 use SymSvel\Module\Users\Service\UserAdministration;
+use SymSvel\Module\Users\Service\UserAvatarBusy;
+use SymSvel\Module\Users\Entity\User;
 use SymSvel\Module\Languages\Service\LanguageCatalog;
 
 /** All actions use BO tokens and explicit ACLs; never App credentials. */
@@ -36,7 +38,7 @@ final readonly class BoUsersController
             return $error;
         }
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT id, email, language, enabled, email_verified_at, created_at FROM symsvel_users ORDER BY id DESC LIMIT 200',
+            'SELECT id, email, language, enabled, email_verified_at, created_at, anonymized_at, password_hash FROM symsvel_users ORDER BY id DESC LIMIT 200',
         );
         return self::reply(['data' => array_map(static fn (array $row) => [
             'id' => (int) $row['id'],
@@ -44,7 +46,9 @@ final readonly class BoUsersController
             'language' => $row['language'],
             'enabled' => (bool) $row['enabled'],
             'email_verified' => $row['email_verified_at'] !== null,
+            'invitation_pending' => $row['email_verified_at'] === null && $row['password_hash'] === User::INVITATION_PENDING_PASSWORD,
             'created_at' => (string) $row['created_at'],
+            'anonymized_at' => $row['anonymized_at'],
         ], $rows)]);
     }
 
@@ -88,10 +92,15 @@ final readonly class BoUsersController
             || !in_array($body['locale'] ?? 'fr', ['fr', 'en'], true)) {
             return self::error(400);
         }
-        $email = $this->users->pendingInvitationEmail($id);
-        if ($email === null) return self::error(404);
-        $sent = $this->invite($id, $email, $body['locale'] ?? 'fr');
-        return self::reply(['status' => $sent ? 'invitation_resent' : 'mail_unavailable', 'invitation_sent' => $sent]);
+        $pending = $this->users->pendingMailbox($id);
+        if ($pending === null) return self::error(404);
+        $locale = $body['locale'] ?? 'fr';
+        if ($pending['invitation']) {
+            $sent = $this->invite($id, $pending['email'], $locale);
+            return self::reply(['status' => $sent ? 'invitation_resent' : 'mail_unavailable', 'invitation_sent' => $sent]);
+        }
+        $sent = $this->deliver($pending['email'], $locale, $request);
+        return self::reply(['status' => $sent ? 'verification_resent' : 'mail_unavailable', 'invitation_sent' => false, 'confirmation_sent' => $sent]);
     }
 
     #[Route('/apibo/users/{id<\d+>}', name: 'symsvel_users_bo_update', methods: ['PATCH'], format: 'json')]
@@ -112,9 +121,7 @@ final readonly class BoUsersController
             || (!array_key_exists('email', $body) && !array_key_exists('enabled', $body) && !array_key_exists('language', $body))) {
             return self::error(400);
         }
-        // Preserve the invitation flow for a user who has not yet chosen a
-        // password. A previously verified user only needs email reconfirmation.
-        $awaitingActivation = $this->users->pendingInvitationEmail($id) !== null;
+        // Determine the pending flow from the current persisted credential after update.
         try {
             $accountLanguage = array_key_exists('language', $body)
                 ? $this->languages->resolveAccountLanguage($body['language']) : null;
@@ -127,7 +134,7 @@ final readonly class BoUsersController
         $sent = null;
         if ($pendingEmail !== null) {
             $locale = $body['locale'] ?? 'fr';
-            $sent = $awaitingActivation && $this->users->pendingInvitationEmail($id) !== null
+            $sent = $this->users->pendingInvitationEmail($id) !== null
                 ? $this->invite($id, $pendingEmail, $locale)
                 : $this->deliver($pendingEmail, $locale, $request);
         }
@@ -142,6 +149,8 @@ final readonly class BoUsersController
         }
         try {
             $this->users->delete($id);
+        } catch (UserAvatarBusy) {
+            return self::error(409);
         } catch (\DomainException) {
             return self::error(404);
         }

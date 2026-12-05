@@ -1,11 +1,15 @@
 import { generatedTranslation } from '../../i18n/generated-translations';
 
-export type AppSelfProfile = { id: number; email: string; language: string | null; email_verified: boolean };
+export type AppSelfProfile = { id: number; email: string; language: string | null; email_verified: boolean; has_local_password?: boolean };
 export type AppSelfProfileResponse = { data: AppSelfProfile };
 export type ProfileLanguage = { iso_code: string; name: string; primary: boolean };
 const copy = {
   "fr": {
     "title": "Mon profil",
+    "detailsTab": "Informations personnelles",
+    "securityTab": "Sécurité",
+    "consentsTab": "Consentements",
+    "privacyPolicy": "Données personnelles et cookies",
     "intro": "Informations de mon compte et préférences.",
     "email": "Adresse e-mail",
     "verification": "Adresse e-mail",
@@ -22,6 +26,13 @@ const copy = {
     "password": "Réinitialiser mon mot de passe",
     "readonly": "L’adresse e-mail ne peut pas être modifiée sans confirmation de la nouvelle boîte.",
     "passwordTitle": "Changer mon mot de passe",
+    "firstPasswordTitle": "Définir mon mot de passe",
+    "firstPasswordHelp": "Votre compte ne possède pas encore de mot de passe local. Définissez-en un grâce au lien envoyé à votre adresse confirmée, notamment avant de dissocier un compte de connexion externe.",
+    "sendPasswordLink": "Envoyer un lien pour définir mon mot de passe",
+    "forgotPasswordLink": "Envoyer un lien de réinitialisation",
+    "passwordLinkAccepted": "Si la demande a été acceptée, un lien vous sera envoyé par e-mail. Consultez votre boîte de réception.",
+    "passwordLinkFailed": "Impossible de demander le lien pour le moment. Réessayez.",
+    "passwordRequiredForEmail": "Définissez d’abord un mot de passe local depuis l’onglet Sécurité pour modifier votre adresse e-mail.",
     "currentPassword": "Mot de passe actuel",
     "newPassword": "Nouveau mot de passe",
     "confirmPassword": "Confirmer le nouveau mot de passe",
@@ -43,10 +54,25 @@ const copy = {
     "emailVerificationBusy": "Confirmation en cours…",
     "emailVerificationSuccess": "Nouvelle adresse confirmée. Reconnectez-vous avec celle-ci.",
     "emailVerificationFailed": "Lien invalide, expiré ou déjà utilisé.",
-    "backToLogin": "Revenir à la connexion"
+    "backToLogin": "Revenir à la connexion",
+    "avatarTitle": "Photo de profil",
+    "avatarHelp": "Image JPEG, PNG ou WebP, 2 Mo maximum. Votre photo reste privée.",
+    "avatarLoading": "Chargement de la photo…",
+    "avatarEmpty": "Aucune photo de profil.",
+    "avatarRemove": "Supprimer la photo",
+    "avatarRemoved": "Photo de profil supprimée.",
+    "avatarReload": "Actualiser la photo",
+    "avatarConflict": "Une opération sur la photo est déjà en cours. Actualisez avant de réessayer.",
+    "avatarTooLarge": "La photo dépasse 2 Mo.",
+    "avatarInvalid": "Image invalide. Choisissez un JPEG, PNG ou WebP.",
+    "avatarFailure": "Impossible de traiter la photo pour le moment."
   },
   "en": {
     "title": "My profile",
+    "detailsTab": "Personal information",
+    "securityTab": "Security",
+    "consentsTab": "Consents",
+    "privacyPolicy": "Personal data and cookies",
     "intro": "Account information and preferences.",
     "email": "Email address",
     "verification": "Email address",
@@ -63,6 +89,13 @@ const copy = {
     "password": "Reset my password",
     "readonly": "The email address cannot be changed without verifying the new mailbox.",
     "passwordTitle": "Change my password",
+    "firstPasswordTitle": "Set my password",
+    "firstPasswordHelp": "Your account does not have a local password yet. Set one using the link sent to your verified email address, especially before unlinking an external sign-in account.",
+    "sendPasswordLink": "Send a link to set my password",
+    "forgotPasswordLink": "Send a password reset link",
+    "passwordLinkAccepted": "If your request was accepted, an email with a link will be sent. Check your inbox.",
+    "passwordLinkFailed": "Unable to request a link right now. Try again.",
+    "passwordRequiredForEmail": "Set a local password in the Security tab before changing your email address.",
     "currentPassword": "Current password",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
@@ -84,12 +117,23 @@ const copy = {
     "emailVerificationBusy": "Confirming…",
     "emailVerificationSuccess": "New address confirmed. Sign in again with your new email.",
     "emailVerificationFailed": "Invalid, expired or already used confirmation link.",
-    "backToLogin": "Back to login"
+    "backToLogin": "Back to login",
+    "avatarTitle": "Profile photo",
+    "avatarHelp": "JPEG, PNG or WebP, maximum 2 MB. Your photo remains private.",
+    "avatarLoading": "Loading profile photo…",
+    "avatarEmpty": "No profile photo.",
+    "avatarRemove": "Remove photo",
+    "avatarRemoved": "Profile photo removed.",
+    "avatarReload": "Refresh photo",
+    "avatarConflict": "A photo operation is already in progress. Refresh before trying again.",
+    "avatarTooLarge": "The photo exceeds 2 MB.",
+    "avatarInvalid": "Invalid image. Choose a JPEG, PNG or WebP.",
+    "avatarFailure": "Unable to process the photo right now."
   }
 };
 export type AppProfileCopy = typeof copy.fr;
 export function appProfileCopy(locale: string | null): AppProfileCopy {
-  const source = locale?.toLowerCase().startsWith('en') ? copy.en : copy.fr;
+  const source = locale?.trim().toLowerCase().replace(/_/g, '-').split('-')[0] === 'fr' ? copy.fr : copy.en;
   return Object.fromEntries(Object.entries(source).map(([key, value]) =>
     [key, generatedTranslation(locale, 'app.users.profile.' + key) ?? value])) as AppProfileCopy;
 }

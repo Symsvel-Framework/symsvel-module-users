@@ -3,10 +3,13 @@
     "name": "Users",
     "dependencies": {
         "acls": "*",
-        "languages": "*"
+        "languages": "*",
+        "documents": "*"
     },
     "tables": [
-        "symsvel_users"
+        "symsvel_users",
+        "symsvel_user_avatars",
+        "symsvel_user_avatar_operations"
     ],
     "components": {
         "back": "back",
@@ -16,5 +19,9 @@
     "documentation": {
         "dev": "docs/dev"
     },
-    "extensions": []
+    "extensions": [],
+    "manualTables": [
+        "symsvel_user_avatars",
+        "symsvel_user_avatar_operations"
+    ]
 }

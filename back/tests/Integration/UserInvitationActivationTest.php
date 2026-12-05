@@ -14,6 +14,8 @@ use SymSvel\Module\Auth\Token\AppInvitationToken;
 use SymSvel\Module\Auth\Token\DbalAppInvitationStore;
 use SymSvel\Module\Users\Auth\UserInvitationIdentity;
 use SymSvel\Module\Users\Auth\UserPasswordResetIdentity;
+use SymSvel\Module\Users\Entity\User;
+use SymSvel\Module\Auth\Token\TokenSubject;
 
 /** Tests the actual Users adapter, not a stub of the Auth contract. */
 final class UserInvitationActivationTest extends TestCase
@@ -32,7 +34,7 @@ final class UserInvitationActivationTest extends TestCase
         }
         $db->insert('symsvel_users', [
             'email' => 'invited@example.test', 'enabled' => true, 'email_verified_at' => null,
-            'password_hash' => password_hash('initial-random-unavailable', PASSWORD_ARGON2ID),
+            'password_hash' => User::INVITATION_PENDING_PASSWORD,
             'created_at' => '2026-11-16 14:00:00',
         ]);
         $id = (int) $db->fetchOne('SELECT id FROM symsvel_users');
@@ -40,9 +42,17 @@ final class UserInvitationActivationTest extends TestCase
         $token = AppInvitationToken::issue($now);
         $tokens = new DbalAppInvitationStore($db);
         $tokens->save($id, 'invited@example.test', $token, $now);
-        $owner = new UserInvitationIdentity(new UserPasswordResetIdentity($db));
+        $mailboxes = new UserPasswordResetIdentity($db);
+        $subject = new TokenSubject('app', $id);
+        self::assertNull($mailboxes->pendingVerificationEmail($subject));
+        self::assertFalse($mailboxes->confirmEmail($subject, hash('sha256', 'invited@example.test'), $now));
+        self::assertFalse($mailboxes->replacePassword($subject, password_hash('Unauthorized-123!', PASSWORD_ARGON2ID)));
+        $owner = new UserInvitationIdentity($mailboxes);
         $activation = new AppInvitationCompletion($db, $tokens, new AppInvitationOwners([$owner]));
 
+        $db->update('symsvel_users', ['password_hash' => password_hash('Existing-password-123!', PASSWORD_ARGON2ID)], ['id' => $id]);
+        self::assertFalse($activation->complete($token->raw, 'Chosen-password-123!', $now));
+        $db->update('symsvel_users', ['password_hash' => User::INVITATION_PENDING_PASSWORD], ['id' => $id]);
         $db->update('symsvel_users', ['email' => 'changed@example.test'], ['id' => $id]);
         self::assertFalse($activation->complete($token->raw, 'Chosen-password-123!', $now));
         self::assertNull($db->fetchOne('SELECT email_verified_at FROM symsvel_users WHERE id = ?', [$id]) ?: null);

@@ -18,10 +18,7 @@ final readonly class UserInvitationIdentity implements AppInvitationIdentity
         string $passwordHash,
         \DateTimeImmutable $now,
     ): bool {
-        $subject = new TokenSubject('app', $userId);
-        // Both changes are performed on the host DBAL connection inside the
-        // Auth invitation transaction. A failed password write rolls both back.
-        return $this->users->confirmEmail($subject, $emailHash, $now)
-            && $this->users->replacePassword($subject, $passwordHash);
+        // The Users adapter performs one conditional update inside Auth's token transaction.
+        return $this->users->activateInvitation(new TokenSubject('app', $userId), $emailHash, $passwordHash, $now);
     }
 }
