@@ -9,6 +9,7 @@ use Doctrine\DBAL\ParameterType;
 use SymSvel\Module\Auth\Identity\PasswordResetIdentity;
 use SymSvel\Module\Auth\Identity\EmailVerificationIdentity;
 use SymSvel\Module\Auth\Token\TokenSubject;
+use SymSvel\Module\Users\Entity\User;
 
 /**
  * App-only password recovery adapter; writes through the shared DBAL connection
@@ -65,9 +66,9 @@ final readonly class UserPasswordResetIdentity implements PasswordResetIdentity,
         }
 
         $email = $this->connection->fetchOne(
-            'SELECT email FROM symsvel_users WHERE id = ? AND enabled = ? AND email_verified_at IS NULL',
-            [$subject->id, true],
-            [\Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::BOOLEAN],
+            'SELECT email FROM symsvel_users WHERE id = ? AND enabled = ? AND email_verified_at IS NULL AND password_hash <> ?',
+            [$subject->id, true, User::INVITATION_PENDING_PASSWORD],
+            [ParameterType::INTEGER, ParameterType::BOOLEAN, ParameterType::STRING],
         );
 
         return is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : null;
@@ -94,9 +95,30 @@ final readonly class UserPasswordResetIdentity implements PasswordResetIdentity,
         }
 
         return $this->connection->executeStatement(
-            'UPDATE symsvel_users SET email_verified_at = ? WHERE id = ? AND enabled = ? AND email = ? AND email_verified_at IS NULL',
-            [$now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'), $subject->id, true, $email],
-            [\Doctrine\DBAL\ParameterType::STRING, \Doctrine\DBAL\ParameterType::INTEGER, \Doctrine\DBAL\ParameterType::BOOLEAN, \Doctrine\DBAL\ParameterType::STRING],
+            'UPDATE symsvel_users SET email_verified_at = ? WHERE id = ? AND enabled = ? AND email = ? AND email_verified_at IS NULL AND password_hash <> ?',
+            [$now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'), $subject->id, true, $email, User::INVITATION_PENDING_PASSWORD],
+            [ParameterType::STRING, ParameterType::INTEGER, ParameterType::BOOLEAN, ParameterType::STRING, ParameterType::STRING],
+        ) === 1;
+    }
+
+    /** Only an actual pending invitation can consume an invitation token. */
+    public function activateInvitation(TokenSubject $subject, string $emailHash, string $newPasswordHash, \DateTimeImmutable $now): bool
+    {
+        if (!$this->connection->isTransactionActive() || $subject->context !== 'app'
+            || !preg_match('/^[a-f0-9]{64}$/D', $emailHash)
+            || password_get_info($newPasswordHash)['algoName'] !== 'argon2id') {
+            return false;
+        }
+        $email = $this->connection->fetchOne(
+            'SELECT email FROM symsvel_users WHERE id = ? AND enabled = ? AND email_verified_at IS NULL AND password_hash = ?',
+            [$subject->id, true, User::INVITATION_PENDING_PASSWORD],
+            [ParameterType::INTEGER, ParameterType::BOOLEAN, ParameterType::STRING],
+        );
+        if (!is_string($email) || !hash_equals(hash('sha256', strtolower(trim($email))), $emailHash)) return false;
+        return $this->connection->executeStatement(
+            'UPDATE symsvel_users SET email_verified_at = ?, password_hash = ? WHERE id = ? AND enabled = ? AND email = ? AND email_verified_at IS NULL AND password_hash = ?',
+            [$now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u'), $newPasswordHash, $subject->id, true, $email, User::INVITATION_PENDING_PASSWORD],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::INTEGER, ParameterType::BOOLEAN, ParameterType::STRING, ParameterType::STRING],
         ) === 1;
     }
 
@@ -107,9 +129,9 @@ final readonly class UserPasswordResetIdentity implements PasswordResetIdentity,
         }
 
         return $this->connection->executeStatement(
-            'UPDATE symsvel_users SET password_hash = ? WHERE id = ? AND enabled = ?',
-            [$newPasswordHash, $subject->id, true],
-            [ParameterType::STRING, ParameterType::INTEGER, ParameterType::BOOLEAN],
+            'UPDATE symsvel_users SET password_hash = ? WHERE id = ? AND enabled = ? AND email_verified_at IS NOT NULL AND password_hash <> ?',
+            [$newPasswordHash, $subject->id, true, User::INVITATION_PENDING_PASSWORD],
+            [ParameterType::STRING, ParameterType::INTEGER, ParameterType::BOOLEAN, ParameterType::STRING],
         ) === 1;
     }
 }

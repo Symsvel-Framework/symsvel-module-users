@@ -17,9 +17,9 @@ final class UserEmailVerificationTest extends TestCase
             self::markTestSkipped('pdo_sqlite is required.');
         }
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $db->executeStatement('CREATE TABLE symsvel_users (id INTEGER PRIMARY KEY, email VARCHAR(254), enabled BOOLEAN, email_verified_at DATETIME NULL)');
+        $db->executeStatement('CREATE TABLE symsvel_users (id INTEGER PRIMARY KEY, email VARCHAR(254), password_hash VARCHAR(255) NOT NULL, enabled BOOLEAN, email_verified_at DATETIME NULL)');
         $db->insert('symsvel_users', [
-            'id' => 7, 'email' => 'owner@example.test', 'enabled' => true, 'email_verified_at' => null,
+            'id' => 7, 'password_hash' => password_hash('fixture-password-123!', PASSWORD_ARGON2ID), 'email' => 'owner@example.test', 'enabled' => true, 'email_verified_at' => null,
         ]);
 
         $owner = new UserPasswordResetIdentity($db);
@@ -49,9 +49,9 @@ final class UserEmailVerificationTest extends TestCase
             self::markTestSkipped('pdo_sqlite is required.');
         }
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $db->executeStatement('CREATE TABLE symsvel_users (id INTEGER PRIMARY KEY, email VARCHAR(254), enabled BOOLEAN, email_verified_at DATETIME NULL)');
+        $db->executeStatement('CREATE TABLE symsvel_users (id INTEGER PRIMARY KEY, email VARCHAR(254), password_hash VARCHAR(255) NOT NULL, enabled BOOLEAN, email_verified_at DATETIME NULL)');
         $db->insert('symsvel_users', [
-            'id' => 7, 'email' => 'changed@example.test', 'enabled' => true, 'email_verified_at' => null,
+            'id' => 7, 'password_hash' => password_hash('fixture-password-123!', PASSWORD_ARGON2ID), 'email' => 'changed@example.test', 'enabled' => true, 'email_verified_at' => null,
         ]);
         $owner = new UserPasswordResetIdentity($db);
         self::assertFalse($owner->confirmEmail(

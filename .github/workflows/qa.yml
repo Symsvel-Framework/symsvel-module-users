@@ -1,5 +1,16 @@
 name: QA
-on: [push, pull_request]
+on:
+  push:
+    branches: [dev, main, feat/profile-tab-extensions]
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -8,7 +19,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, sodium, intl
+          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, sodium, intl, fileinfo
           coverage: none
           tools: composer:v2
       - name: Verify PHP 8.4
@@ -23,7 +34,7 @@ jobs:
             echo "::error::SYMSVEL_READ_TOKEN is missing. A read-only token for private SymSvel repositories is required."
             exit 1
           fi
-          for repository in symsvel-module-auth symsvel-module-mails symsvel-module-settings symsvel-module-languages; do
+          for repository in symsvel-module-auth symsvel-module-mails symsvel-module-settings symsvel-module-languages symsvel-module-documents; do
             if ! curl --fail --silent --show-error --output /dev/null \
                 --header "Authorization: Bearer $SYMSVEL_READ_TOKEN" \
                 --header "Accept: application/vnd.github+json" \
@@ -41,6 +52,7 @@ jobs:
           composer show symsvel-framework/module-mails
           composer show symsvel-framework/module-settings
           composer show symsvel-framework/module-languages
+          composer show symsvel-framework/module-documents
           php -r 'require "vendor/autoload.php"; if (!interface_exists("SymSvel\\Module\\Auth\\Identity\\PasswordResetIdentity")) { fwrite(STDERR, "Auth PasswordResetIdentity missing from installed dependency\\n"); exit(1); }'
       - run: composer qa
 
@@ -61,13 +73,31 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: assembled-app/package-lock.json
+      - name: Checkout native Documents for App
+        uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-documents
+          ref: dev
+          path: documents-app
+          persist-credentials: false
+      - name: Assemble native Documents App components
+        run: |
+          mkdir -p assembled-app/src/lib/modules/documents assembled-app/src/lib/translations/documents
+          cp documents-app/app/src/lib/modules/documents/* assembled-app/src/lib/modules/documents/
+          cp documents-app/app/src/lib/translations/*.ts assembled-app/src/lib/translations/documents/
       - name: Assemble Users routes like Tooling
         run: |
           mkdir -p assembled-app/src/lib/modules/users/routes/register
           mkdir -p assembled-app/src/routes/register
-          cp app/src/lib/modules/users/*.ts assembled-app/src/lib/modules/users/
+          cp app/src/lib/modules/users/*.ts app/src/lib/modules/users/*.svelte assembled-app/src/lib/modules/users/
+          mkdir -p assembled-app/src/lib/translations/users
+          cp app/src/lib/translations/*.ts assembled-app/src/lib/translations/users/
           cp app/src/routes/register/+page.svelte assembled-app/src/lib/modules/users/routes/register/+page.svelte
           cp app/tests/registration.e2e.ts assembled-app/src/routes/registration.e2e.ts
+          cp app/tests/profile.e2e.ts assembled-app/src/routes/profile.e2e.ts
+          mkdir -p assembled-app/src/lib/modules/users/routes/profile assembled-app/src/routes/profile
+          cp app/src/routes/profile/+page.svelte assembled-app/src/lib/modules/users/routes/profile/+page.svelte
+          printf '<script lang="ts">\n  import ModulePage from "#lib/modules/users/routes/profile/+page.svelte";\n</script>\n<ModulePage />\n' > assembled-app/src/routes/profile/+page.svelte
           cat > assembled-app/src/routes/register/+page.svelte <<'ROUTE'
           <script lang="ts">
             import ModulePage from '#lib/modules/users/routes/register/+page.svelte';
@@ -91,8 +121,47 @@ jobs:
           npm run build
           npx playwright install --with-deps chromium
           npm run test:unit -- --run
-          npx playwright test src/routes/registration.e2e.ts
+          npx playwright test src/routes/registration.e2e.ts src/routes/profile.e2e.ts
 
+      - name: Checkout GDPR for real profile integration
+        uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-gdpr
+          ref: dev
+          path: gdpr
+      - name: Assemble GDPR and test shared profile consent
+        working-directory: assembled-app
+        run: |
+          mkdir -p src/lib/modules/gdpr src/lib/translations/gdpr
+          cp ../gdpr/app/src/lib/modules/gdpr/*.ts src/lib/modules/gdpr/
+          cp ../gdpr/app/src/lib/modules/gdpr/*.svelte src/lib/modules/gdpr/
+          cp ../gdpr/app/src/lib/translations/*.ts src/lib/translations/gdpr/
+          mkdir -p src/lib/modules/gdpr/routes/privacy src/routes/privacy
+          cp ../gdpr/app/src/routes/privacy/+page.svelte src/lib/modules/gdpr/routes/privacy/+page.svelte
+          printf '<script lang="ts">\n  import ModulePage from "#lib/modules/gdpr/routes/privacy/+page.svelte";\n</script>\n<ModulePage />\n' > src/routes/privacy/+page.svelte
+          cp ../app/tests/profile-consents.e2e.ts src/routes/
+          npm run format
+          npm run check
+          npm run lint
+          npx playwright test src/routes/profile-consents.e2e.ts
+      - name: Checkout qualified Mails profile extension
+        uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-mails
+          ref: dev
+          path: mails
+          persist-credentials: false
+      - name: Assemble Mails and qualify real profile navigation
+        working-directory: assembled-app
+        run: |
+          mkdir -p src/lib/modules/mails src/lib/translations/mails
+          cp ../mails/app/src/lib/modules/mails/*.ts ../mails/app/src/lib/modules/mails/*.svelte src/lib/modules/mails/
+          cp ../mails/app/src/lib/translations/*.ts src/lib/translations/mails/
+          cp ../app/tests/profile-extensions.e2e.ts src/routes/
+          npm run format
+          npm run check
+          npm run lint
+          npx playwright test src/routes/profile-extensions.e2e.ts
   bo-integration:
     runs-on: ubuntu-24.04
     steps:
@@ -110,11 +179,26 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: assembled-bo/package-lock.json
+      - name: Checkout native Documents for BO
+        uses: actions/checkout@v4
+        with:
+          repository: Symsvel-Framework/symsvel-module-documents
+          ref: dev
+          path: documents-bo
+          persist-credentials: false
+      - name: Assemble native Documents BO components
+        run: |
+          mkdir -p assembled-bo/src/lib/modules/documents assembled-bo/src/lib/translations/documents
+          cp documents-bo/bo/src/lib/modules/documents/* assembled-bo/src/lib/modules/documents/
+          cp documents-bo/bo/src/lib/translations/*.ts assembled-bo/src/lib/translations/documents/
       - name: Assemble Users BO route like Tooling
         run: |
           mkdir -p assembled-bo/src/lib/modules/users/routes/users
           mkdir -p assembled-bo/src/routes/users
           cp bo/src/lib/modules/users/*.ts assembled-bo/src/lib/modules/users/
+          mkdir -p assembled-bo/src/lib/translations/users
+          cp bo/src/lib/translations/*.ts assembled-bo/src/lib/translations/users/
+          cp bo/tests/avatar.e2e.ts assembled-bo/src/routes/avatar.e2e.ts
           cp bo/src/routes/users/+page.svelte assembled-bo/src/lib/modules/users/routes/users/+page.svelte
           cat > assembled-bo/src/routes/users/+page.svelte <<'ROUTE'
           <script lang="ts">
@@ -138,3 +222,4 @@ jobs:
           npm run lint
           npm run build
           npm run test:unit -- --run
+          npx playwright test src/routes/avatar.e2e.ts

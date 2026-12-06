@@ -16,10 +16,14 @@ final class UserProfileControllerTest extends TestCase
         $user = new User('person@example.test', password_hash('private-passphrase', PASSWORD_ARGON2ID));
         $user->setLanguage('fr');
         $profile = UserProfileController::present($user);
-        self::assertSame(['id', 'email', 'language', 'email_verified'], array_keys($profile));
+        self::assertSame(['id', 'email', 'language', 'email_verified', 'has_local_password'], array_keys($profile));
         self::assertSame('person@example.test', $profile['email']);
         self::assertSame('fr', $profile['language']);
         self::assertArrayNotHasKey('password_hash', $profile);
+        self::assertTrue($profile['has_local_password']);
+        $field = new \ReflectionProperty(User::class, 'passwordHash');
+        $field->setValue($user, User::EXTERNAL_PENDING_PASSWORD);
+        self::assertFalse(UserProfileController::present($user)['has_local_password']);
     }
 
     public function testProfileRoutesBelongOnlyToAuthenticatedAppArea(): void

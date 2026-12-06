@@ -1,16 +1,10 @@
 # Users
 
-## Fixtures temporaires du crash-test d'intégration
+## Scopes et routes natives (26/11/2026)
 
-Ce module déclare les scopes `back`, `bo`, `app` et `front` pour le crash-test global `symsvel create-project --components=all --dev`.
+Back, BO et App. Le BO conserve `/users` ; App fournit `/register`, `/activate`, `/profile` et `/verify-email-change`.
 
-- Symfony : `GET /api/users/ping` doit retourner `{"module":"users","status":"ok"}` sans données métier ni authentification propre au controller.
-- SvelteKit : chaque interface fournit `src/routes/users/+page.svelte`, affichant `Page users`. Le synchroniseur copie la source sous `src/lib/modules/users/routes/` et crée le relais `src/routes/users/+page.svelte`.
-- Le code métier et ses contrôles d'accès existants restent inchangés.
-
-Ces pages et endpoints sont des sondes d'intégration, pas des interfaces métier définitives. **Limitation provisoire :** les trois scopes Svelte sont déclarés obligatoires par le manifeste ; cette fixture vise uniquement une installation avec tous les composants, pas les installations partielles.
-
-Validation requise : tests automatisés, CI verte, puis crash-test XT (endpoints HTTP et affichage réel des pages BO/App/Front). La présence des fichiers seule ne suffit pas.
+Les anciennes pages de sondage `Page users` dans App et Front ont été retirées. Tooling retire automatiquement leurs relais et sources générés à la prochaine synchronisation, si leurs empreintes sont intactes. Les endpoints PHP de ping et les contrôles métier restent inchangés.
 
 ## Cohérence ORM et migrations Doctrine (novembre 2026)
 
@@ -352,8 +346,8 @@ Le profil affiche l'adresse et l'état de vérification en lecture seule,
 avec un lien vers le parcours Auth existant de récupération du mot de
 passe. Aucune modification directe d'adresse ou de hash de mot de passe
 n'est ajoutée. En cas de session expirée, le client retourne à la connexion.
-La route est accessible depuis le dashboard App, sans concevoir un shell
-App définitif avant la validation du BO. Textes déclarés dans
+La route est accessible depuis le dashboard App et conserve le shell
+commun du layout authentifié. Textes déclarés dans
 `app/src/lib/translations/{fr,en}.ts`.
 
 La CI et un CT après assemblage App/Users/Auth/Languages sont exigés,
@@ -475,3 +469,97 @@ Les écrans du module lisent le nom public avec `getProjectBrand()` du composant
 ## Politique des nouveaux mots de passe
 
 L'inscription App et la modification du mot de passe dans le profil appliquent `Auth\\Identity\\NewPasswordPolicy` avant création ou changement du hash. L'activation par invitation reste validée dans Auth. Les trois écrans utilisent le composant `PasswordFeedback` de l'hôte App et la même fonction `passwordStrength`. Cinq critères réactifs, force indicative, FR/EN ; 12 caractères Unicode minimum, majuscule, minuscule, chiffre et symbole ou ponctuation, plafond de 1024 octets UTF-8, sans NUL. Aucun changement de la vérification des anciens identifiants. Les tests de parcours et CT sont requis avant release.
+
+
+## Présentation du profil App
+
+Le profil est rendu dans le shell hôte, sans `auth-shell` imbriqué. Deux panneaux indépendants (compte et adresse, mot de passe) se placent côte à côte ou s’empilent selon la largeur disponible. Le catalogue public `/apiopen/languages` respecte le paramètre `languages.multilingual` ; le formulaire de langue n’apparaît que si plusieurs langues sont proposées. Les règles d’inscription et de confirmation d’adresse restent inchangées.
+
+## Dernière connexion App (27/11/2026)
+
+Migration Schema additive `Version20261127134501` : `symsvel_users.last_login`, date UTC nullable ; la déclaration ORM correspond au schéma. Les comptes existants et jamais connectés gardent NULL ; GDPR utilisera `created_at` en repli avec préavis complet. `UserLastLoginListener` consomme le tag Auth `symsvel.auth.session_issued_listener` uniquement pour App. Il enregistre la date après émission initiale de la session, dans la transaction DBAL partagée d'Auth, jamais lors d'un échec de connexion, d'un challenge refusé ou d'un refresh. Il verrouille et revérifie le compte actif à e-mail confirmé ; le timestamp ne recule jamais. Une exception annule l'émission. Les Admins ne sont pas concernés. Aucun traitement d'inactivité ni suppression dans Users à ce stade. Les tests SQLite réels couvrent la migration, l'isolation BO, le refus des comptes invalides, la monotonie et le rollback des tokens et de la date. CT multi-SGBD à réaliser. Composer cible Auth dev-dev, qui contient la PR #5 mergée sur dev ; remplacer cette contrainte par la release Auth compatible avant promotion stable.
+
+## Neutralisation native Users (28/11/2026)
+
+Migration additive anonymized_at, mapping ORM et identité inactive irréversible pour les API ordinaires. UserAdministration refuse édition et suppression d'une identité neutralisée, y compris si une neutralisation intervient entre lecture et écriture. Le listing BO expose anonymized_at. Le service interne UserAnonymization (non enregistré ni appelé automatiquement à ce stade) verrouille le compte dans la transaction Auth, vérifie l'adresse et la référence d'activité attendues, refuse les sessions encore actives, exige une autorisation transactionnelle explicite du futur orchestrateur GDPR, neutralise email (anonymous-ID-suffixe aléatoire@example.invalid), mot de passe Argon2id aléatoire inconnu, statut, langue, dernière connexion et confirmation, conserve l'ID et created_at, supprime les jetons natifs App et les changements de boîte mail en attente. Aucun Admin affecté. Le callback doit revalider le préavis et les contraintes intermodules et assurer les actions propriétaires sur la même connexion ; pas d'effets externes. Un conflit ou une erreur provoque rollback. Le marqueur n'est pas réversible ; une nouvelle inscription de l'ancienne adresse crée une autre identité. Aucun traitement automatique ni suppression physique GDPR déclenché ; le raccordement du plan intermodules, l'UI BO, les accès concurrentiels résiduels des profils/jetons, les autres modules propriétaires et les CT sur les quatre SGBD restent à valider. Les tests SQLite vérifient refus, neutralisation et impossibilité d'édition/suppression native. Ne pas appeler le service seul comme une garantie d'effacement complet.
+
+## Lecture des candidats à l'inactivité (28/11/2026)
+
+`InactiveUsers` est un service Users en lecture seule. Le coordinateur fixe l'ID maximal au début de la passe, fournit une borne d'activité conservatrice et parcourt par ID croissant, sans pagination OFFSET. La référence est last_login ou created_at ; les identités neutralisées et les sessions App encore actives (access ou refresh non consommé, non révoqué et non expiré) sont écartées. Les comptes jamais connectés et désactivés restent candidats ; le statut de vérification de boîte est exposé au coordinateur, sans autoriser d'envoi ou d'effacement. Le cutoff est strictement inférieur à la borne, le moteur GDPR doit calculer la date exacte et revalider le compte sous verrou avant toute opération. La limite par lot est bornée à 1000 ; aucun cron, envoi ou traitement destructif n'est introduit. Tests SQLite : fallback création, activité récente, session active, compte neutralisé et fenêtre ID stable. CT multi-SGBD et intégration GDPR restent requis.
+
+## Opération physique du propriétaire Users (28/11/2026)
+
+UserAnonymization::deleteInactive est une opération interne distincte, partageant les mêmes verrous, contrôle de l'activité et de l'adresse, exclusion des sessions actives et autorisation transactionnelle obligatoire que anonymize. Elle refuse une identité déjà neutralisée, supprime les jetons App et retire la ligne uniquement si le coordinateur a explicitement autorisé la suppression physique. Le callback doit revalider le mode GDPR, le préavis confirmé et les contraintes/protections de tous les modules propriétaires sur la connexion commune ; une FK RESTRICT non résolue provoque un rollback y compris des actions du callback. Aucun mode par défaut, aucune modification de l'API BO delete existante ni de cron dans cette passe. Tests SQLite : session active, activité différente, refus explicite, suppression et rollback des données d'extension. Le plan intermodules, le verrou purge_locked et les CT réels restent indispensables avant de raccorder ce service. Ne jamais utiliser un callback inconditionnel en production.
+
+## Protection des identités conservées (28/11/2026)
+
+Le domaine réservé example.invalid ne peut plus être utilisé lors d'une création, inscription, invitation, modification BO ou confirmation d'une nouvelle adresse App ; la neutralisation interne conserve son accès SQL dédié. Le profil App écrit la langue via une mise à jour conditionnelle sur le compte actif non neutralisé, plutôt que par flush ORM d'une entité potentiellement obsolète ; une écriture identique (rowcount zéro selon le SGBD) reste acceptable si le compte est encore actif. L'entité interdit aussi setLanguage sur un compte neutralisé. Le BO distingue Neutralisé de Désactivé et désactive édition, renvoi et suppression ; l'API reste l'autorité. Traductions FR/EN, tests PHP et BO. Les droits d'effacement manuels des comptes non neutralisés et les obligations des modules restent à intégrer au coordinateur GDPR ; aucune commande destructive activée.
+
+## Raccordement natif à GDPR
+
+`UserRetentionOwner` adapte les candidats et les opérations de neutralisation/suppression au contrat optionnel `AccountRetentionOwner`. Le bundle enregistre le service uniquement si le contrat GDPR est disponible. Le package GDPR est une dépendance de test sur la branche de travail, pas une dépendance runtime Users. Users reste propriétaire de son identité ; Auth possède ses données de sécurité et ses contributeurs (dont 2FA). Le verrou `lockActive` relit l'identité persistée dans la transaction de connexion, avant émission de session ou création/consommation de challenge. Les opérations d'effacement restent soumises au callback du coordinateur et à la même transaction. Tests d'intégration : sélection bornée, neutralisation, rollback d'un contributeur, garde d'identité et enregistrement conditionnel. Aucun accès GDPR direct aux tables Users ou Auth.
+
+La branche dev déclare aussi Settings `dev-dev` explicitement, requis par le contrat GDPR testé. La politique de stabilité Composer reste inchangée.
+
+Le propriétaire expose aussi `AccountRetentionInspector` pour le nettoyage des préavis : consultation de l'identité même si elle est récemment active, null uniquement si absente ou neutralisée. Le mode verrouillé garde la transaction de lecture jusqu'à la fin du callback GDPR ; le dry-run ne verrouille ni ne modifie les lignes. Tests de présence, transaction et neutralisation.
+
+Le contrat GDPR testé par Users est désormais celui de la branche `dev-dev` intégrée. Aucun lien runtime Composer supplémentaire n'est créé.
+
+## Profil par onglets (28/11/2026)
+
+Le profil App sépare les informations personnelles et la sécurité. L'onglet Consentements apparaît si le composant `ConsentOutlet.svelte` de GDPR est synchronisé ; il ne crée aucun service de consentement ou stockage Users. Le runtime unique GDPR fournit le formulaire au travers du contexte du layout App. Navigation accessible par liens et paramètre `tab`, choix navigateur/scope, sans association à l'identité. Les modifications email et mot de passe conservent leurs API et contrôles. Tests navigateur des onglets et du parcours avec/sans GDPR ; mettre à jour App avant les modules.
+
+## Gestion des consentements dans le profil (29/11/2026)
+
+L'onglet Consentements demande explicitement le mode profile à l'outlet GDPR facultatif. Les accords et les finalités non autorisées sont séparés et chaque accord expose sa date enregistrée et l'action de retrait ou d'acceptation. Le lien légal reste secondaire, le retour Dashboard redondant avec le menu est supprimé sur le profil entier. Users ne persiste aucun consentement ; le runtime GDPR et le navigateur restent seuls propriétaires des choix. Le CT assemble deux finalités, vérifie la date conservée après action sur l'autre, l'absence de bandeau flottant et la navigation interne. La CI assemble GDPR depuis dev (PR GDPR #2 intégrée).
+
+## Rechargement du profil App (29/11/2026)
+
+Les CT navigateur assemblés utilisent désormais le transport navigateur App par cookie HttpOnly. Ils vérifient le refresh sans secret dans le JSON, la conservation du profil et de l'onglet Consentements après reload, et la persistance distincte des choix GDPR. Aucun changement métier Users. La CI assemble App depuis la branche dev intégrant le transport navigateur.
+
+## English interface fallback (2026-11-29)
+
+Native French and English copy follows the requested normalized language, with English for unsupported locales. Module-owned dictionary keys and generated project overrides keep their existing priority. No account preference, consent, API error code, permission or database value changes. Profile and registration presentation tests cover unsupported or absent locales. Local CT is required.
+
+## Confirmation du mot de passe pour une action sensible App
+
+UserIdentityProvider implémente AppPasswordConfirmation (contrat Auth PR #7). Le mot de passe est vérifié par password_verify contre le hash réellement persisté, uniquement dans une transaction partagée après verrou du compte App actif, confirmé et non neutralisé. Lecture verrouillée hors identity map Doctrine, pas de preuve réutilisable, pas de création de session, pas de champ spécifique à Google ou Meta, pas de migration. Aucun changement du parcours de connexion. Tests SQLite : absence de transaction, mauvais contexte, compte absent, mot de passe erroné ou remplacé, compte désactivé/non confirmé/neutralisé et absence de consultation ORM. Le service Auth reste propriétaire du quota, de la session et de la vérification du facteur. La CI utilise désormais le contrat Auth intégré sur `dev-dev`, sans alias racine ni déclencheur de branche feature. Intégration par avance rapide de `dev`, sans seconde PR ; la PR Users dev vers main reste en draft jusqu'aux CT. Validation multi-SGBD et parcours assemblé Google à compléter.
+
+## Extensions facultatives de sécurité App
+
+Le profil Users découvre les composants `ProfileSecurity.svelte` des modules synchronisés, via un glob statique. Chaque composant reçoit `language: string`, est monté uniquement dans l’onglet Sécurité d’un profil chargé et possède ses propres opérations et contrôles serveur. Aucun import obligatoire d’un fournisseur. Sans extension, le profil natif reste inchangé. Ce contrat est intégré sur `dev` ; la PR dev vers main reste en draft, sans merge sur main avant les CT.
+
+### Integrated App security extensions (EN)
+
+Users implements Auth's `AppPasswordConfirmation` against the current persisted password hash, inside the shared transaction and under the active App account lock. No provider-specific data, new session or migration is introduced. The profile discovers optional assembled `ProfileSecurity.svelte` outlets only on the security tab, passes the selected language and remains unchanged when no outlet is installed. Each provider owns its translations and server-side authorization. QA uses the integrated Auth `dev-dev` contract without a feature-branch alias. Multi-database qualification and assembled OAuth crash tests remain required.
+
+## Distinction des credentials Users / Users credential states (2026-12-01)
+
+FR : le CT Choralys a identifié le renvoi d'une invitation BO pour une inscription App ordinaire, puis l'impossibilité de reconnaître un compte Google sans mot de passe. Sans migration, `password_hash` contient soit un hash Argon2id, soit le marqueur non authentifiable `!INVITATION_PENDING!` (invitation BO), soit `!EXTERNAL_PASSWORD_PENDING!` (inscription externe). Le propriétaire Users fournit createExternal uniquement dans une transaction possédée par le fournisseur ; celui-ci doit confirmer la boîte autoritativement et associer l'identité avant commit. Aucun hash aléatoire ni fusion par email. Le jeton d'invitation ne peut activer que le marqueur invitation : update atomique du hash et de la confirmation. Le parcours de vérification email ordinaire exclut ce marqueur. La récupération exige une boîte confirmée et ne peut remplacer une invitation. BO renvoie l'invitation ou la vérification selon l'état persisté, sans exposer de hash ; la réponse profil expose uniquement has_local_password. Les comptes existants aux hashes Argon2id ne sont pas classifiés a posteriori : impossible de distinguer de manière fiable hash choisi et hash aléatoire. Une ancienne invitation sans marqueur doit être réorientée vers vérification de boîte puis récupération native du mot de passe ; ne pas convertir ou écraser les hashes historiques. Aucun schéma modifié.
+
+EN: Choralys exposed BO invitations sent to ordinary App signups and an indistinguishable Google-only account. Without a migration, password_hash holds an Argon2id hash or a non-authenticating invitation/external marker. Users owns createExternal, requiring the provider transaction, authoritative mailbox proof and identity attachment before commit. Invitation activation atomically updates only an actual invitation marker; normal email verification cannot activate it. Recovery requires a verified mailbox and cannot replace an invitation. BO resend selects the persisted flow, and profile exposes only has_local_password, never a hash. Existing Argon2id hashes are not guessed or rewritten. Legacy pending invitations without a marker use ordinary mailbox verification then native password recovery. No schema change. CI and fresh CT are required.
+
+## Définition du mot de passe depuis le profil / Set password from profile (2026-12-01)
+
+FR : le profil lit le booléen has_local_password. Sans hash local, Sécurité affiche « Définir mon mot de passe » et demande un lien via le POST public natif Auth, sans envoyer de bearer, sans ancien mot de passe, sans déconnecter le compte. La réponse générique ne garantit pas la livraison. Le lien reçu par la boîte confirmée ouvre la page de réinitialisation native ; la complétion remplace le marqueur par Argon2id et révoque les sessions. Le formulaire de changement d'adresse indique le préalable au lieu de demander un mot de passe inexistant. Pour les comptes historiques avec hash aléatoire indiscernable, le même bouton de récupération reste disponible sous le changement de mot de passe. BO affiche le bon libellé et résultat d'invitation ou confirmation. Les dictionnaires FR/EN et fallback restent natifs ; aucune API Auth ni route supplémentaire.
+
+EN: the profile reads has_local_password. Without a local hash, Security offers Set my password and requests a link via the existing public Auth POST, without a bearer, current password or logout. The generic response does not guarantee delivery. The verified mailbox receives the native reset link; completion replaces the marker with Argon2id and revokes sessions. Email changes explain the prerequisite. Historical indistinguishable random hashes can use the recovery button below the ordinary password form. BO labels and reports the appropriate invitation or verification flow. Native FR/EN and fallback; no additional Auth endpoint or route.
+
+## Extensions optionnelles du profil / Optional profile extensions
+
+FR : un module App peut fournir `src/lib/modules/<module>/ProfileTab.ts` avec export default contenant id unique (identifiant ASCII, hors details/security/consents), title(language) traduit par le propriétaire, available() asynchrone (autorisation serveur, false en cas d'indisponibilité) et component Svelte recevant language et exposant canLeave(). Users découvre ces descripteurs après assemblage, rejette les identifiants invalides/réservés/dupliqués et n'affiche que les extensions autorisées après chargement du compte. Une URL directe vers un onglet absent revient aux informations personnelles. beforeNavigate appelle canLeave() lors d'une navigation interne hors de l'onglet ; l'extension gère son propre beforeunload. Users ne connaît ni Mails ni ses données, ne duplique pas son API et ne modifie pas les onglets Security/Consents existants. CI : hôte réel App, avec et sans Mails, refus/activation, lien direct, brouillon conservé puis abandon explicite. La CI assemble Mails depuis `dev`, comme les autres composants natifs. Composer exige explicitement Mails `dev-dev`, cohérent avec Auth et Settings, sans abaisser la stabilité globale. Remplacer les contraintes temporaires par les versions stables qualifiées avant publication.
+
+EN: an App module may provide `src/lib/modules/<module>/ProfileTab.ts` with a default export containing unique ASCII id (not details/security/consents), owner-translated title(language), asynchronous available() (server authorization; false when unavailable), and a Svelte component receiving language and exposing canLeave(). Users discovers descriptors after assembly, rejects invalid/reserved/duplicate IDs, and shows authorized extensions only after loading the account. A direct URL to an absent tab falls back to personal information. beforeNavigate calls canLeave() for internal navigation away; the extension owns its beforeunload guard. Users has no knowledge of Mails or its data, duplicates no API and preserves existing Security/Consents tabs. CI: actual App host, with and without Mails, denial/activation, deep link, draft preservation and explicit discard. CI assembles Mails from `dev`, like the other native components. Composer explicitly requires Mails `dev-dev`, consistently with Auth and Settings, without lowering global stability. Replace temporary constraints with qualified stable versions before release.
+
+### Synchronisation du test de navigation / Navigation test synchronization
+
+FR : le test Playwright utilise un seul gestionnaire de dialogue et attend la fin effective de chaque confirmation (refus puis acceptation) avant de poursuivre. Le clic SvelteKit peut se terminer avant le dialogue asynchrone ; les deux anciens listeners once pouvaient donc se chevaucher. Le test vérifie explicitement les deux dialogues confirm, la conservation du brouillon après refus, la navigation après acceptation et l'absence d'écriture. Aucun changement de comportement runtime.
+
+EN: the Playwright test uses a single dialog handler and waits for each confirmation to finish (dismiss then accept) before proceeding. A SvelteKit click can finish before the asynchronous dialog; the previous once listeners could therefore overlap. The test explicitly checks both confirm dialogs, draft preservation after dismissal, navigation after acceptance and zero writes. No runtime behavior change.
+
+
+## Avatar App et extension Mails / App avatar and Mails extension (05/12/2026)
+
+FR : les actions de suppression/relecture de la photo réutilisent les styles de formulaire de l'App, avec une présentation secondaire explicite pour la suppression. Les composants Documents portent le style du sélecteur et de l'upload. Playwright vérifie les styles calculés et conserve les tests de remplacement, aperçu et retrait. Un scénario additionnel du véritable hôte profil qualifie la réponse Mails sans modèle métier, avec expéditeur et transport disponibles et sans les sections Apparence/Modèles. Les données HTTP sont simulées dans ces scénarios navigateur ; la qualification Back assemblée de Mails est distincte. Aucun changement de droits ou de stockage.
+
+EN: profile photo removal/reload actions reuse App form styling, with explicit secondary destructive styling for removal. Documents owns the file selector and upload styling. Playwright checks computed styles and retains replacement, preview and removal tests. An additional actual profile-host scenario qualifies a Mails response without business templates, with sender and transport available and no Appearance/Templates sections. HTTP data is mocked in these browser scenarios; Mails' assembled Back qualification is separate. No access-control or storage changes.
