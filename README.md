@@ -45,3 +45,9 @@ SymSvel vous est utile et vous souhaitez me remercier ? **Offrez-moi une bière 
 ## Promotion stable (24/11/2026)
 
 Auth `^1.1` est obligatoire pour `NewPasswordPolicy`. Les autres dépendances natives restent en `^1.0`. Le canal `dev` garde ses contraintes de développement. La CI stable doit utiliser une vraie release Auth, jamais un alias dev. Publication après indexation des dépendances et CI vertes.
+
+## Maintenance Composer / Composer maintenance (2026-12-18)
+
+FR : le catalogue Satis public `https://packages.symsvel.com` est déclaré explicitement dans `.github/dependabot.yml` pour les seuls jobs Composer. Le proxy Dependabot a bloqué cet hôte (`egress not allowlisted`, HTTP 403) malgré son accès public. Le registre ne requiert ni secret ni authentification ; Packagist, les contraintes Composer, la sélection des mises à jour et les règles de maintenance existantes restent inchangés. La configuration doit être présente sur la branche par défaut `main` pour être active ; les mises à jour restent ciblées sur `dev`. Vérifier le prochain job Composer Dependabot avant de conclure à la résolution de l'incident.
+
+EN: the public Satis catalogue `https://packages.symsvel.com` is explicitly declared in `.github/dependabot.yml` for Composer jobs only. The Dependabot proxy blocked this host (`egress not allowlisted`, HTTP 403) despite its public availability. The registry requires no secret or authentication; Packagist, Composer constraints, update selection and existing maintenance rules remain unchanged. The configuration must be present on the default `main` branch to be active; version updates still target `dev`. Verify the next Dependabot Composer job before declaring the incident resolved.
