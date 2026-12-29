@@ -51,3 +51,9 @@ Auth `^1.1` est obligatoire pour `NewPasswordPolicy`. Les autres dépendances na
 FR : le catalogue Satis public `https://packages.symsvel.com` est déclaré explicitement dans `.github/dependabot.yml` pour les seuls jobs Composer. Le proxy Dependabot a bloqué cet hôte (`egress not allowlisted`, HTTP 403) malgré son accès public. Le registre ne requiert ni secret ni authentification ; Packagist, les contraintes Composer, la sélection des mises à jour et les règles de maintenance existantes restent inchangés. La configuration doit être présente sur la branche par défaut `main` pour être active ; les mises à jour restent ciblées sur `dev`. Vérifier le prochain job Composer Dependabot avant de conclure à la résolution de l'incident.
 
 EN: the public Satis catalogue `https://packages.symsvel.com` is explicitly declared in `.github/dependabot.yml` for Composer jobs only. The Dependabot proxy blocked this host (`egress not allowlisted`, HTTP 403) despite its public availability. The registry requires no secret or authentication; Packagist, Composer constraints, update selection and existing maintenance rules remain unchanged. The configuration must be present on the default `main` branch to be active; version updates still target `dev`. Verify the next Dependabot Composer job before declaring the incident resolved.
+
+## Promotion stable décembre 2026 / December 2026 stable promotion
+
+FR : les contraintes Composer stables minimales de cette promotion sont : `module-auth: ^1.2`, `module-mails: ^1.1`, `module-settings: ^1.0.3`, `module-documents: ^1.0`, `module-gdpr: ^1.0`. Aucun contournement de stabilité : la CI doit résoudre les tags réels avant merge. Le canal dev est inchangé ; les guides de la PR #8 restent inclus.
+
+EN: the minimum stable Composer constraints for this promotion are listed above. CI must resolve actual tags before merge; no stability bypass. The development channel is unchanged; the guides from PR #8 are retained.
