@@ -350,15 +350,15 @@
 </script>
 
 <svelte:head><title>{t.title} | {$brandName} BO</title></svelte:head>
-<div class="users">
-  <header class="page-heading">
+<div class="users bo-stack bo-u-gap-5">
+  <header class="page-heading bo-cluster bo-u-between bo-u-gap-4">
     <div><h1>{t.heading}</h1><p>{t.intro}</p></div>
     <Button type="button" onclick={openCreate}>{t.create}</Button>
   </header>
   {#if message}<Alert kind="success">{message}</Alert>{/if}
   {#if error && !showCreate && !editing}<Alert kind="error">{error}</Alert>{/if}
-  <section class="panel">
-    <div class="section-heading">
+  <section class="panel bo-panel">
+    <div class="section-heading bo-cluster bo-u-between bo-u-gap-4 bo-u-mb-4">
       <h2>{t.list}</h2>
       <Button type="button" variant="secondary" onclick={refresh} disabled={loading}>{t.refresh}</Button>
     </div>
@@ -379,7 +379,7 @@
   <Modal open={showCreate} title={t.create} onClose={() => showCreate = false}>
     <p>{t.inviteIntro}</p>
     {#if error}<Alert kind="error">{error}</Alert>{/if}
-    <form class="modal-form" onsubmit={create}>
+    <form class="modal-form bo-stack bo-u-gap-3 bo-u-mt-4" onsubmit={create}>
       <label for="user-email">{t.email}</label>
       <input id="user-email" type="email" bind:value={email} maxlength="254" autocomplete="email" required />
       {#if activeLanguages.length > 1}
@@ -389,7 +389,7 @@
           disabled={busy} />
       {/if}
       {#if languagesError}<Alert kind="error">{languagesError}</Alert>{/if}
-      <div class="modal-actions">
+      <div class="modal-actions bo-cluster bo-u-gap-2 bo-u-mt-4">
         <Button type="button" variant="secondary" onclick={() => showCreate = false}>{t.cancel}</Button>
         <Button type="submit" variant="success" disabled={busy || activeLanguages.length === 0 || (activeLanguages.length > 1 && !accountLanguage)}>{busy ? t.creating : t.create}</Button>
       </div>
@@ -399,7 +399,7 @@
   <Modal open={avatarOwner !== null} title={t.avatarTitle} onClose={closeAvatar}>
     {#if avatarOwner}
       {#key avatarOwner.id}
-        <section class="avatar-panel" data-bo-avatar aria-label={t.avatarTitle}>
+        <section class="avatar-panel bo-stack bo-u-gap-3" data-bo-avatar aria-label={t.avatarTitle}>
           <p>{avatarOwner.email}</p>
           <p>{t.avatarHelp}</p>
           {#if avatarLoading}
@@ -434,7 +434,7 @@
   <Modal open={editing !== null} title={t.edit} onClose={() => editing = null}>
     {#if editing}
       {#if error}<Alert kind="error">{error}</Alert>{/if}
-      <form class="modal-form" onsubmit={(event) => { event.preventDefault(); void save(); }}>
+      <form class="modal-form bo-stack bo-u-gap-3 bo-u-mt-4" onsubmit={(event) => { event.preventDefault(); void save(); }}>
         <label for="edit-user-email">{t.email}</label>
         <input id="edit-user-email" type="email" bind:value={editEmail} maxlength="254" required />
         {#if activeLanguages.length > 1}
@@ -449,7 +449,7 @@
           options={[{ value: '1', label: t.enabled }, { value: '0', label: t.disabled }]}
           label={t.state} onChange={(value) => { editEnabled = value === '1'; }}
           disabled={busy} />
-        <div class="modal-actions">
+        <div class="modal-actions bo-cluster bo-u-gap-2 bo-u-mt-4">
           <Button type="button" variant="secondary" onclick={() => editing = null}>{t.cancel}</Button>
           <Button type="submit" variant="success" disabled={busy || activeLanguages.length === 0 || (activeLanguages.length > 1 && !editLanguage)}>{busy ? t.saving : t.save}</Button>
         </div>
@@ -459,20 +459,15 @@
 </div>
 
 <style>
-  .avatar-panel { display: grid; gap: 12px; }
   .avatar-panel p { margin: 0; overflow-wrap: anywhere; }
   .avatar-preview { max-width: 180px; overflow-wrap: anywhere; }
   .avatar-preview :global(img) { width: 144px; height: 144px; object-fit: cover; border-radius: 50%; }
-  .users { max-width: 1200px; margin: auto; display: grid; gap: 20px; }
-  .page-heading, .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+  .users { max-width: 1200px; margin: auto; }
   .page-heading h1, .section-heading h2 { margin: 0; }
   .page-heading p, .modal-form p { color: var(--bo-muted); }
-  .panel { background: var(--bo-surface); color: var(--bo-text); border: 1px solid var(--bo-border); border-radius: 14px; padding: 24px; min-width: 0; }
-  .section-heading { margin-bottom: 18px; }
-  .modal-form { display: grid; gap: 10px; margin-top: 16px; }
-  .modal-form label, .field-label { font-weight: 650; }
+  .modal-form label, .field-label { font-weight: var(--bo-font-weight-action); }
   .field-label { display: block; }
-  .modal-form input { width: 100%; min-width: 0; border: 1px solid var(--bo-border); border-radius: 8px; padding: 11px; font: inherit; background: var(--bo-input); color: var(--bo-text); }
-  .modal-form input:focus-visible { outline: 2px solid var(--bo-focus); outline-offset: 2px; }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .modal-form input { width: 100%; min-width: 0; min-height: var(--bo-control-height); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-control); padding: var(--bo-space-3); font: inherit; background: var(--bo-input); color: var(--bo-text); }
+  .modal-form input:focus-visible { outline: var(--bo-focus-width) solid var(--bo-focus); outline-offset: var(--bo-focus-offset); }
+  .modal-actions { justify-content: flex-end; }
 </style>
