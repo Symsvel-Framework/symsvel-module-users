@@ -31,6 +31,7 @@ use SymSvel\Module\Users\Controller\UserAvatarController;
 use SymSvel\Module\Users\Entity\User;
 use DoctrineMigrations\Version20261202120000;
 use DoctrineMigrations\Version20261202140000;
+use DoctrineMigrations\Version20261215070000;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Psr\Log\LoggerInterface;
@@ -73,6 +74,7 @@ final class UserAvatarStorageTest extends TestCase
         self::assertNotNull($path);
         require_once $path.'/Migration/Version20261202120000.php';
         require_once $path.'/Migration/Version20261202140000.php';
+        require_once $path.'/Migration/Version20261215070000.php';
         $this->db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $this->db->executeStatement('PRAGMA foreign_keys = ON');
         $schema = new Schema();
@@ -90,6 +92,7 @@ final class UserAvatarStorageTest extends TestCase
         ProfileEmailChangeSchema::apply($schema);
         (new Version20261202120000($this->db, new NullLogger()))->up($schema);
         (new Version20261202140000($this->db, new NullLogger()))->up($schema);
+        (new Version20261215070000($this->db, new NullLogger()))->up($schema);
         foreach ($schema->toSql($this->db->getDatabasePlatform()) as $sql) {
             $this->db->executeStatement($sql);
         }

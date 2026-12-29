@@ -57,3 +57,9 @@ EN: the public Satis catalogue `https://packages.symsvel.com` is explicitly decl
 FR : les contraintes Composer stables minimales de cette promotion sont : `module-auth: ^1.2`, `module-mails: ^1.1`, `module-settings: ^1.0.3`, `module-documents: ^1.0`, `module-gdpr: ^1.0`. Aucun contournement de stabilité : la CI doit résoudre les tags réels avant merge. Le canal dev est inchangé ; les guides de la PR #8 restent inclus.
 
 EN: the minimum stable Composer constraints for this promotion are listed above. CI must resolve actual tags before merge; no stability bypass. The development channel is unchanged; the guides from PR #8 are retained.
+
+## Qualification des avatars / Avatar qualification (2026-12-29)
+
+FR : les tests d’intégration SQLite des avatars appliquent aussi la migration Documents `Version20261215070000` (générations, emplacements et projections publiques), issue du paquet installé. Le schéma de test reflète ainsi le cycle de vie des documents sans dupliquer leurs tables dans Users. Aucun changement de migration en production.
+
+EN: the SQLite avatar integration tests also apply the installed Documents package migration `Version20261215070000` (generations, slots and public projections). The test schema therefore reflects the document lifecycle without duplicating Documents tables in Users. No production migration is changed.
