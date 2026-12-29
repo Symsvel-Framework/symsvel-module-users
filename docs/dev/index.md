@@ -575,3 +575,9 @@ EN: Lists, headings, modal forms and the avatar section use native composition c
 FR : Les formulaires d'invitation et de modification d'e-mail utilisent `bo-form`, `bo-label` et `bo-control`. Les formulaires App ne changent pas. Les styles génériques sont fournis par le BO `dev`. Aucun changement des API, de la logique métier ni des dictionnaires FR/EN.
 
 EN: Invitation and e-mail edit forms use `bo-form`, `bo-label` and `bo-control`. App forms are unchanged. The generic styles are supplied by the BO `dev` host. APIs, business logic and FR/EN dictionaries are unchanged.
+
+## Design System BO — hiérarchie des pages / page hierarchy (29/12/2026)
+
+FR : Les pages BO utilisent `bo-page`, `bo-page-heading`, `bo-page-title` et `bo-page-description` du BO natif. Les contrôles et la disposition métier restent inchangés. Mettre à jour le BO `dev` avant la synchronisation du module. Aucun changement de chaînes FR/EN, d’API ou d’ACL. CT visuel clair/sombre et responsive requis.
+
+EN: BO pages use native BO `bo-page`, `bo-page-heading`, `bo-page-title` and `bo-page-description`. Business controls and layout are unchanged. Update the BO `dev` host before synchronizing the module. No FR/EN copy, API or ACL changes. Light/dark and responsive visual crash tests are required.

@@ -350,16 +350,16 @@
 </script>
 
 <svelte:head><title>{t.title} | {$brandName} BO</title></svelte:head>
-<div class="users bo-stack bo-u-gap-5">
+<div class="users bo-page bo-stack bo-u-gap-5">
   <header class="page-heading bo-cluster bo-u-between bo-u-gap-4">
-    <div><h1>{t.heading}</h1><p>{t.intro}</p></div>
+    <div class="bo-page-heading"><h1 class="bo-page-title">{t.heading}</h1><p class="bo-page-description">{t.intro}</p></div>
     <Button type="button" onclick={openCreate}>{t.create}</Button>
   </header>
   {#if message}<Alert kind="success">{message}</Alert>{/if}
   {#if error && !showCreate && !editing}<Alert kind="error">{error}</Alert>{/if}
   <section class="panel bo-panel">
     <div class="section-heading bo-cluster bo-u-between bo-u-gap-4 bo-u-mb-4">
-      <h2>{t.list}</h2>
+      <h2 class="bo-section-title">{t.list}</h2>
       <Button type="button" variant="secondary" onclick={refresh} disabled={loading}>{t.refresh}</Button>
     </div>
     <DataTable rows={visible} {columns} {actions}
@@ -462,9 +462,7 @@
   .avatar-panel p { margin: 0; overflow-wrap: anywhere; }
   .avatar-preview { max-width: 180px; overflow-wrap: anywhere; }
   .avatar-preview :global(img) { width: 144px; height: 144px; object-fit: cover; border-radius: 50%; }
-  .users { max-width: 1200px; margin: auto; }
-  .page-heading h1, .section-heading h2 { margin: 0; }
-  .page-heading p, .modal-form p { color: var(--bo-muted); }
+  .modal-form p { color: var(--bo-muted); }
   .field-label { display: block; font-weight: var(--bo-font-weight-action); }
   .modal-actions { justify-content: flex-end; }
 </style>
