@@ -39,6 +39,7 @@ test('BO manages each private avatar independently using native Documents compon
   });
 
   await page.goto('/users');
+  await expect(page.locator('.users .bo-panel')).toHaveCSS('border-radius', '6px');
   const first = page.getByRole('row').filter({ hasText: '12@example.test' });
   const second = page.getByRole('row').filter({ hasText: '34@example.test' });
   const neutral = page.getByRole('row').filter({ hasText: '56@example.test' });
@@ -46,6 +47,7 @@ test('BO manages each private avatar independently using native Documents compon
   await first.getByRole('button', { name: 'Photo de profil' }).click();
   const panel = page.locator('[data-bo-avatar]');
   await expect(panel).toContainText('Aucune photo de profil.');
+  await expect(panel).toHaveCSS('gap', '12px');
   await panel.locator('input[type=file]').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: png });
   await panel.getByRole('button', { name: 'Téléverser', exact: true }).click();
   await expect(panel).toContainText('Action non autorisée.');
