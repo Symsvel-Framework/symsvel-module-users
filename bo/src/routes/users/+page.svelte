@@ -379,9 +379,9 @@
   <Modal open={showCreate} title={t.create} onClose={() => showCreate = false}>
     <p>{t.inviteIntro}</p>
     {#if error}<Alert kind="error">{error}</Alert>{/if}
-    <form class="modal-form bo-stack bo-u-gap-3 bo-u-mt-4" onsubmit={create}>
-      <label for="user-email">{t.email}</label>
-      <input id="user-email" type="email" bind:value={email} maxlength="254" autocomplete="email" required />
+    <form class="modal-form bo-form bo-u-gap-3 bo-u-mt-4" onsubmit={create}>
+      <label class="bo-label" for="user-email">{t.email}</label>
+      <input class="bo-control" id="user-email" type="email" bind:value={email} maxlength="254" autocomplete="email" required />
       {#if activeLanguages.length > 1}
         <span class="field-label">{t.accountLanguage}</span>
         <Dropdown value={accountLanguage} options={languageOptions}
@@ -434,9 +434,9 @@
   <Modal open={editing !== null} title={t.edit} onClose={() => editing = null}>
     {#if editing}
       {#if error}<Alert kind="error">{error}</Alert>{/if}
-      <form class="modal-form bo-stack bo-u-gap-3 bo-u-mt-4" onsubmit={(event) => { event.preventDefault(); void save(); }}>
-        <label for="edit-user-email">{t.email}</label>
-        <input id="edit-user-email" type="email" bind:value={editEmail} maxlength="254" required />
+      <form class="modal-form bo-form bo-u-gap-3 bo-u-mt-4" onsubmit={(event) => { event.preventDefault(); void save(); }}>
+        <label class="bo-label" for="edit-user-email">{t.email}</label>
+        <input class="bo-control" id="edit-user-email" type="email" bind:value={editEmail} maxlength="254" required />
         {#if activeLanguages.length > 1}
         <span class="field-label">{t.accountLanguage}</span>
         <Dropdown value={editLanguage} options={languageOptions}
@@ -465,9 +465,6 @@
   .users { max-width: 1200px; margin: auto; }
   .page-heading h1, .section-heading h2 { margin: 0; }
   .page-heading p, .modal-form p { color: var(--bo-muted); }
-  .modal-form label, .field-label { font-weight: var(--bo-font-weight-action); }
-  .field-label { display: block; }
-  .modal-form input { width: 100%; min-width: 0; min-height: var(--bo-control-height); border: 1px solid var(--bo-border); border-radius: var(--bo-radius-control); padding: var(--bo-space-3); font: inherit; background: var(--bo-input); color: var(--bo-text); }
-  .modal-form input:focus-visible { outline: var(--bo-focus-width) solid var(--bo-focus); outline-offset: var(--bo-focus-offset); }
+  .field-label { display: block; font-weight: var(--bo-font-weight-action); }
   .modal-actions { justify-content: flex-end; }
 </style>

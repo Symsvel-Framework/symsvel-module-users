@@ -569,3 +569,9 @@ EN: profile photo removal/reload actions reuse App form styling, with explicit s
 FR : Les listes, en-têtes, formulaires modaux et la section avatar utilisent les classes natives de composition ; les contrôles de saisie utilisent les jetons de hauteur, surface, rayon et focus. Les opérations et autorisations restent inchangées. Utiliser le BO natif mis à jour avant la synchronisation du module (`symsvel update bo`, puis `symsvel update`). CI d'assemblage et CT visuels clair/sombre et responsive requis.
 
 EN: Lists, headings, modal forms and the avatar section use native composition classes; inputs use native height, surface, radius and focus tokens. Operations and permissions are unchanged. Update the native BO before synchronizing the module (`symsvel update bo`, then `symsvel update`). Assembly CI and light/dark responsive visual crash tests are required.
+
+## Design System BO — formulaires / forms (29/12/2026)
+
+FR : Les formulaires d'invitation et de modification d'e-mail utilisent `bo-form`, `bo-label` et `bo-control`. Les formulaires App ne changent pas. Les styles génériques sont fournis par le BO `dev`. Aucun changement des API, de la logique métier ni des dictionnaires FR/EN.
+
+EN: Invitation and e-mail edit forms use `bo-form`, `bo-label` and `bo-control`. App forms are unchanged. The generic styles are supplied by the BO `dev` host. APIs, business logic and FR/EN dictionaries are unchanged.
